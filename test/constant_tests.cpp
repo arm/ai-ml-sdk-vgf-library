@@ -157,15 +157,18 @@ TEST(CppEncodeDecode, AddManyLargeNonSparseConstant) {
     ASSERT_TRUE(encoder->WriteTo(file)) << "Filename: " << filename;
     file.close();
 
-    auto mmapped = MemoryMap(filename);
+    MemoryMap mmapped;
+    ASSERT_FALSE(MemoryMap::open(filename, mmapped));
 
     std::unique_ptr<HeaderDecoder> headerDecoder =
-        CreateHeaderDecoder(mmapped.ptr(), static_cast<uint64_t>(HeaderSize()), static_cast<uint64_t>(mmapped.size()));
+        CreateHeaderDecoder(mmapped.data(), static_cast<uint64_t>(HeaderSize()), static_cast<uint64_t>(mmapped.size()));
     ASSERT_NE(headerDecoder, nullptr);
 
     EXPECT_GT(mmapped.size(), 2 * GB);
+    std::string_view constantBytes;
+    ASSERT_FALSE(mmapped.view(headerDecoder->GetConstantsOffset(), headerDecoder->GetConstantsSize(), constantBytes));
     std::unique_ptr<ConstantDecoder> decoder =
-        CreateConstantDecoder(mmapped.ptr(headerDecoder->GetConstantsOffset()), headerDecoder->GetConstantsSize());
+        CreateConstantDecoder(constantBytes.data(), headerDecoder->GetConstantsSize());
     ASSERT_NE(decoder, nullptr);
 
     ASSERT_TRUE(decoder->size() == numLargeConsts + numSmallConsts + numVeryLargeConsts + numVerySmallConsts);
@@ -523,14 +526,15 @@ TEST(CEncodeDecode, AddManyLargeNonSparseConstant) {
     ASSERT_TRUE(mlsdk_encoder_write_to_file(encoder, filename.c_str())) << "Filename: " << filename;
     mlsdk_encoder_destroy(encoder);
 
-    auto mmapped = MemoryMap(filename);
+    MemoryMap mmapped;
+    ASSERT_FALSE(MemoryMap::open(filename, mmapped));
     ASSERT_TRUE(mmapped.size() >= mlsdk_decoder_header_size());
     EXPECT_GT(mmapped.size(), 2 * GB);
 
     std::vector<uint8_t> headerDecoderMemory;
     headerDecoderMemory.resize(mlsdk_decoder_header_decoder_mem_reqs());
     mlsdk_decoder_header_decoder *headerDecoder =
-        mlsdk_decoder_create_header_decoder(mmapped.ptr(), static_cast<uint64_t>(mlsdk_decoder_header_size()),
+        mlsdk_decoder_create_header_decoder(mmapped.data(), static_cast<uint64_t>(mlsdk_decoder_header_size()),
                                             static_cast<uint64_t>(mmapped.size()), headerDecoderMemory.data());
     ASSERT_TRUE(mlsdk_decoder_is_header_valid(headerDecoder));
     ASSERT_TRUE(mlsdk_decoder_is_header_compatible(headerDecoder));
@@ -550,8 +554,10 @@ TEST(CEncodeDecode, AddManyLargeNonSparseConstant) {
 
     std::vector<uint8_t> constantDecoderMemory;
     constantDecoderMemory.resize(mlsdk_decoder_constant_table_decoder_mem_reqs());
+    std::string_view constantBytes;
+    ASSERT_FALSE(mmapped.view(modelConstantsSection.offset, modelConstantsSection.size, constantBytes));
     mlsdk_decoder_constant_table_decoder *decoder = mlsdk_decoder_create_constant_table_decoder(
-        mmapped.ptr(modelConstantsSection.offset), modelConstantsSection.size, constantDecoderMemory.data());
+        constantBytes.data(), modelConstantsSection.size, constantDecoderMemory.data());
     ASSERT_NE(decoder, nullptr);
 
     ASSERT_TRUE(mlsdk_decoder_get_constant_table_num_entries(decoder) ==

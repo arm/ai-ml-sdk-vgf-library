@@ -22,7 +22,8 @@ TEST(NumPy, Roundtrip) {
     mlsdk::vgfutils::numpy::DataPtr writePtr{reinterpret_cast<char *>(data.data()), shape, type};
     mlsdk::vgfutils::numpy::write(filename, writePtr);
 
-    MemoryMap mmap{filename};
+    MemoryMap mmap;
+    ASSERT_FALSE(MemoryMap::open(filename, mmap));
     auto readPtr = mlsdk::vgfutils::numpy::parse(mmap);
 
     ASSERT_TRUE(readPtr.shape.size() == shape.size());
@@ -55,7 +56,8 @@ TEST(NumPy, RoundtripCallbackWrite) {
         return data.size() * sizeof(uint32_t);
     });
 
-    MemoryMap mmap{filename};
+    MemoryMap mmap;
+    ASSERT_FALSE(MemoryMap::open(filename, mmap));
     auto readPtr = mlsdk::vgfutils::numpy::parse(mmap);
 
     ASSERT_TRUE(readPtr.shape.size() == shape.size());

@@ -4,99 +4,100 @@
  */
 #include "vgf-utils/memory_map.hpp"
 
-#include <fcntl.h>
-#include <sys/stat.h>
-#include <sys/types.h>
-
 #ifdef _WIN32
 #    ifndef NOMINMAX
 #        define NOMINMAX
 #    endif
 #    include <windows.h>
-
-#    include <fileapi.h>
 #else
+#    include <fcntl.h>
 #    include <sys/mman.h>
+#    include <sys/stat.h>
 #    include <unistd.h>
 #endif
 
+#include <cerrno>
 #include <cstdint>
 #include <limits>
-#include <stdexcept>
 #include <utility>
 
-namespace {
-
-bool isPowerOfTwo(size_t value) noexcept { return value != 0 && (value & (value - 1)) == 0; }
-
-} // namespace
-
-MemoryMap::MemoryMap(const std::string &filename) : MemoryMap(filename, 1) {}
-
-MemoryMap::MemoryMap(const std::string &filename, size_t requiredAlignment) {
-    if (!isPowerOfTwo(requiredAlignment)) {
-        throw std::invalid_argument("MemoryMap alignment must be a non-zero power of two");
+std::error_code MemoryMap::open(const std::filesystem::path &filename, MemoryMap &output,
+                                size_t requiredAlignment) noexcept {
+    if (filename.empty() ||
+        filename.native().find(std::filesystem::path::value_type{}) != std::filesystem::path::string_type::npos ||
+        requiredAlignment == 0 || (requiredAlignment & (requiredAlignment - 1)) != 0) {
+        return std::make_error_code(std::errc::invalid_argument);
     }
 
-    try {
+    MemoryMap candidate;
 #ifdef _WIN32
-        const HANDLE hFile = CreateFile(filename.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING,
-                                        FILE_ATTRIBUTE_NORMAL | FILE_FLAG_OVERLAPPED, nullptr);
-        if (hFile == INVALID_HANDLE_VALUE) {
-            throw std::runtime_error("Could not open file " + filename);
-        }
-        hFile_ = reinterpret_cast<void *>(hFile);
-
-        LARGE_INTEGER fileSize;
-        if (!GetFileSizeEx(hFile, &fileSize)) {
-            throw std::runtime_error("Failed to get file size for " + filename);
-        }
-        if (fileSize.QuadPart < 0 ||
-            static_cast<std::uintmax_t>(fileSize.QuadPart) > std::numeric_limits<size_t>::max()) {
-            throw std::runtime_error("File is too large to memory map " + filename);
-        }
-        size_ = static_cast<size_t>(fileSize.QuadPart);
-
-        const HANDLE hMap = CreateFileMapping(hFile, nullptr, PAGE_READONLY, 0, 0, nullptr);
-        if (hMap == nullptr) {
-            throw std::runtime_error("Failed to create file mapping for file " + filename);
-        }
-        hMap_ = reinterpret_cast<void *>(hMap);
-
-        addr_ = MapViewOfFile(hMap, FILE_MAP_READ, 0, 0, 0);
-        if (addr_ == nullptr) {
-            throw std::runtime_error("MapViewOfFile failed for file " + filename);
-        }
-#else
-        fd_ = open(filename.c_str(), O_RDONLY);
-        if (fd_ < 0) {
-            throw std::runtime_error("Could not open file " + filename);
-        }
-        struct stat st = {};
-        if (fstat(fd_, &st) == -1) {
-            throw std::runtime_error("Could not read attributes of file " + filename);
-        }
-        if (st.st_size < 0 || static_cast<std::uintmax_t>(st.st_size) > std::numeric_limits<size_t>::max()) {
-            throw std::runtime_error("File is too large to memory map " + filename);
-        }
-        size_ = static_cast<size_t>(st.st_size);
-
-        void *address = mmap(nullptr, size_, PROT_READ, MAP_PRIVATE, fd_, 0);
-        if (address == MAP_FAILED) {
-            throw std::runtime_error("Failed to memory map the file " + filename);
-        }
-        addr_ = address;
-#endif
-
-        if ((reinterpret_cast<std::uintptr_t>(addr_) & (requiredAlignment - 1)) != 0) {
-            throw std::runtime_error("Memory mapping for file " + filename +
-                                     " does not satisfy the required alignment of " +
-                                     std::to_string(requiredAlignment) + " bytes");
-        }
-    } catch (...) {
-        reset();
-        throw;
+    const HANDLE file = CreateFileW(filename.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING,
+                                    FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (file == INVALID_HANDLE_VALUE) {
+        return {static_cast<int>(GetLastError()), std::system_category()};
     }
+    candidate.hFile_ = file;
+    SetLastError(NO_ERROR);
+    const auto fileType = GetFileType(file);
+    if (fileType == FILE_TYPE_UNKNOWN && GetLastError() != NO_ERROR) {
+        return {static_cast<int>(GetLastError()), std::system_category()};
+    }
+    if (fileType != FILE_TYPE_DISK) {
+        return std::make_error_code(std::errc::operation_not_supported);
+    }
+    LARGE_INTEGER fileSize;
+    if (!GetFileSizeEx(file, &fileSize)) {
+        return {static_cast<int>(GetLastError()), std::system_category()};
+    }
+    if (fileSize.QuadPart < 0 || static_cast<std::uintmax_t>(fileSize.QuadPart) > std::numeric_limits<size_t>::max()) {
+        return std::make_error_code(std::errc::value_too_large);
+    }
+    const auto mappedSize = static_cast<size_t>(fileSize.QuadPart);
+    if (mappedSize == 0) {
+        return std::make_error_code(std::errc::invalid_argument);
+    }
+    const HANDLE mapping = CreateFileMappingW(file, nullptr, PAGE_READONLY, 0, 0, nullptr);
+    if (mapping == nullptr) {
+        return {static_cast<int>(GetLastError()), std::system_category()};
+    }
+    candidate.hMap_ = mapping;
+    void *address = MapViewOfFile(mapping, FILE_MAP_READ, 0, 0, 0);
+    if (address == nullptr) {
+        return {static_cast<int>(GetLastError()), std::system_category()};
+    }
+#else
+    // O_NONBLOCK prevents opening a FIFO from blocking before its type is checked.
+    candidate.fd_ = ::open(filename.c_str(), O_RDONLY | O_NONBLOCK);
+    if (candidate.fd_ < 0) {
+        return {errno, std::generic_category()};
+    }
+    struct stat metadata = {};
+    if (fstat(candidate.fd_, &metadata) != 0) {
+        return {errno, std::generic_category()};
+    }
+    if (!S_ISREG(metadata.st_mode)) {
+        return std::make_error_code(S_ISDIR(metadata.st_mode) ? std::errc::is_a_directory
+                                                              : std::errc::operation_not_supported);
+    }
+    if (metadata.st_size < 0 || static_cast<std::uintmax_t>(metadata.st_size) > std::numeric_limits<size_t>::max()) {
+        return std::make_error_code(std::errc::value_too_large);
+    }
+    const auto mappedSize = static_cast<size_t>(metadata.st_size);
+    if (mappedSize == 0) {
+        return std::make_error_code(std::errc::invalid_argument);
+    }
+    void *address = mmap(nullptr, mappedSize, PROT_READ, MAP_PRIVATE, candidate.fd_, 0);
+    if (address == MAP_FAILED) {
+        return {errno, std::generic_category()};
+    }
+#endif
+    candidate.addr_ = address;
+    candidate.size_ = mappedSize;
+    if ((reinterpret_cast<std::uintptr_t>(address) & (requiredAlignment - 1)) != 0) {
+        return std::make_error_code(std::errc::invalid_argument);
+    }
+    output = std::move(candidate);
+    return {};
 }
 
 MemoryMap::MemoryMap(MemoryMap &&other) noexcept
@@ -124,7 +125,7 @@ MemoryMap &MemoryMap::operator=(MemoryMap &&other) noexcept {
     return *this;
 }
 
-MemoryMap::~MemoryMap() { reset(); }
+MemoryMap::~MemoryMap() noexcept { reset(); }
 
 void MemoryMap::reset() noexcept {
 #ifdef _WIN32
@@ -133,18 +134,18 @@ void MemoryMap::reset() noexcept {
         addr_ = nullptr;
     }
     if (hMap_ != nullptr) {
-        CloseHandle(reinterpret_cast<HANDLE>(hMap_));
+        CloseHandle(hMap_);
         hMap_ = nullptr;
     }
     if (hFile_ != nullptr) {
-        CloseHandle(reinterpret_cast<HANDLE>(hFile_));
+        CloseHandle(hFile_);
         hFile_ = nullptr;
     }
 #else
-    if (addr_ != nullptr) {
+    if (size_ != 0) {
         munmap(addr_, size_);
-        addr_ = nullptr;
     }
+    addr_ = nullptr;
     if (fd_ >= 0) {
         close(fd_);
         fd_ = -1;
@@ -153,10 +154,11 @@ void MemoryMap::reset() noexcept {
     size_ = 0;
 }
 
-const void *MemoryMap::ptr(const size_t offset) const {
-    if (offset >= size_) {
-        throw std::runtime_error("offset " + std::to_string(offset) + " exceeds the mapped size " +
-                                 std::to_string(size_));
+std::error_code MemoryMap::view(size_t offset, size_t length, std::string_view &output) const noexcept {
+    if (offset > size_ || length > size_ - offset) {
+        return std::make_error_code(std::errc::result_out_of_range);
     }
-    return reinterpret_cast<const void *>(static_cast<char *>(addr_) + offset);
+    output =
+        addr_ == nullptr ? std::string_view{} : std::string_view(static_cast<const char *>(addr_) + offset, length);
+    return {};
 }

@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+#include "mapped_range.hpp"
 #include <vgf/vgf_dump.hpp>
 
 #include <vgf/decoder.hpp>
@@ -51,6 +52,8 @@ using nlohmann::json;
 using namespace vgflib;
 
 namespace {
+
+using mlsdk::vgfutils::detail::mappedRangeOrThrow;
 
 std::string moduleTypeToString(ModuleType type) {
     switch (type) {
@@ -572,11 +575,12 @@ void validateParsedReferences(const std::vector<Module> &modules, const std::vec
 }
 
 std::unique_ptr<ModuleTableDecoder> getModuleTableDecoder(MemoryMap &mapped, uint32_t index) {
-    std::unique_ptr<HeaderDecoder> headerDecoder = parseHeader(mapped.ptr(), static_cast<uint64_t>(mapped.size()));
+    std::unique_ptr<HeaderDecoder> headerDecoder = parseHeader(mapped.data(), static_cast<uint64_t>(mapped.size()));
 
     const auto moduleOffset = headerDecoder->GetModuleTableOffset();
     const auto moduleSize = headerDecoder->GetModuleTableSize();
-    std::unique_ptr<ModuleTableDecoder> decoder = CreateModuleTableDecoder(mapped.ptr(moduleOffset), moduleSize);
+    std::unique_ptr<ModuleTableDecoder> decoder =
+        CreateModuleTableDecoder(mappedRangeOrThrow(mapped, moduleOffset, moduleSize), moduleSize);
     if (decoder == nullptr) {
         throw std::runtime_error("Invalid module table section");
     }
@@ -644,13 +648,22 @@ void dumpScaledNumpy(const std::string &outputFile, FormatType format, std::vect
     vgfutils::numpy::write(outputFile, {bytes, valueShape, valueType});
     vgfutils::numpy::write(scalePath.string(), {bytes + valueSize, scaleShape, {'V', 1, '<'}});
 }
+
+MemoryMap mapFile(const std::string &filename) {
+    MemoryMap mapped;
+    if (const auto error = MemoryMap::open(filename, mapped)) {
+        throw std::system_error(error, "Could not map input file " + filename);
+    }
+    return mapped;
+}
+
 } // namespace
 
 namespace vgf_dump {
 
 void getSpirv(const std::string &inputFile, uint32_t index,
               const std::function<void(const uint32_t *, size_t)> &callback) {
-    MemoryMap mapped(inputFile);
+    MemoryMap mapped = mapFile(inputFile);
     std::unique_ptr<ModuleTableDecoder> decoder = getModuleTableDecoder(mapped, index);
     if (!decoder->hasSPIRVCode(index)) {
         throw std::runtime_error("Module index " + std::to_string(index) + " has no stored SPIRV code");
@@ -660,7 +673,7 @@ void getSpirv(const std::string &inputFile, uint32_t index,
 }
 
 void getGlsl(const std::string &inputFile, uint32_t index, const std::function<void(const char *, size_t)> &callback) {
-    MemoryMap mapped(inputFile);
+    MemoryMap mapped = mapFile(inputFile);
     std::unique_ptr<ModuleTableDecoder> decoder = getModuleTableDecoder(mapped, index);
     if (!decoder->hasGLSLCode(index)) {
         throw std::runtime_error("Module index " + std::to_string(index) + " has no stored GLSL code");
@@ -670,7 +683,7 @@ void getGlsl(const std::string &inputFile, uint32_t index, const std::function<v
 }
 
 void getHlsl(const std::string &inputFile, uint32_t index, const std::function<void(const char *, size_t)> &callback) {
-    MemoryMap mapped(inputFile);
+    MemoryMap mapped = mapFile(inputFile);
     std::unique_ptr<ModuleTableDecoder> decoder = getModuleTableDecoder(mapped, index);
     if (!decoder->hasHLSLCode(index)) {
         throw std::runtime_error("Module index " + std::to_string(index) + " has no stored HLSL code");
@@ -708,13 +721,14 @@ void dumpConstant(const std::string &inputFile, const std::string &outputFile, u
 }
 
 void dumpNumpy(const std::string &inputFile, const std::string &outputFile, uint32_t index) {
-    MemoryMap mapped(inputFile);
-    const auto headerDecoder = parseHeader(mapped.ptr(), static_cast<uint64_t>(mapped.size()));
+    MemoryMap mapped = mapFile(inputFile);
+    const auto headerDecoder = parseHeader(mapped.data(), static_cast<uint64_t>(mapped.size()));
 
     const auto constantsOffset = headerDecoder->GetConstantsOffset();
     const auto constantsSize = headerDecoder->GetConstantsSize();
 
-    const auto constantDecoder = CreateConstantDecoder(mapped.ptr(constantsOffset), constantsSize);
+    const auto constantDecoder =
+        CreateConstantDecoder(mappedRangeOrThrow(mapped, constantsOffset, constantsSize), constantsSize);
     if (constantDecoder == nullptr) {
         throw std::runtime_error("Invalid constant section");
     }
@@ -722,7 +736,8 @@ void dumpNumpy(const std::string &inputFile, const std::string &outputFile, uint
     const auto resourceOffset = headerDecoder->GetModelResourceTableOffset();
     const auto resourceSize = headerDecoder->GetModelResourceTableSize();
 
-    const auto mrtDecoder = CreateModelResourceTableDecoder(mapped.ptr(resourceOffset), resourceSize);
+    const auto mrtDecoder =
+        CreateModelResourceTableDecoder(mappedRangeOrThrow(mapped, resourceOffset, resourceSize), resourceSize);
     if (mrtDecoder == nullptr) {
         throw std::runtime_error("Invalid model resource table section");
     }
@@ -772,12 +787,13 @@ void dumpFile(const std ::string &inputFile, const std::string &outputFile) {
 
 void getConstant(const std::string &inputFile, uint32_t index,
                  const std::function<void(const uint8_t *, size_t)> &callback) {
-    MemoryMap mapped(inputFile);
-    std::unique_ptr<HeaderDecoder> headerDecoder = parseHeader(mapped.ptr(), static_cast<uint64_t>(mapped.size()));
+    MemoryMap mapped = mapFile(inputFile);
+    std::unique_ptr<HeaderDecoder> headerDecoder = parseHeader(mapped.data(), static_cast<uint64_t>(mapped.size()));
 
     const auto constantsOffset = headerDecoder->GetConstantsOffset();
     const auto constantsSize = headerDecoder->GetConstantsSize();
-    std::unique_ptr<ConstantDecoder> decoder = CreateConstantDecoder(mapped.ptr(constantsOffset), constantsSize);
+    std::unique_ptr<ConstantDecoder> decoder =
+        CreateConstantDecoder(mappedRangeOrThrow(mapped, constantsOffset, constantsSize), constantsSize);
     if (decoder == nullptr) {
         throw std::runtime_error("Invalid constant section");
     }
@@ -792,9 +808,9 @@ void getConstant(const std::string &inputFile, uint32_t index,
 }
 
 json getScenario(const std::string &inputFile, bool addBoundaries, bool noPlaceholders) {
-    MemoryMap mapped(inputFile);
+    MemoryMap mapped = mapFile(inputFile);
 
-    std::unique_ptr<HeaderDecoder> headerDecoder = parseHeader(mapped.ptr(), static_cast<uint64_t>(mapped.size()));
+    std::unique_ptr<HeaderDecoder> headerDecoder = parseHeader(mapped.data(), static_cast<uint64_t>(mapped.size()));
 
     std::vector<ScenarioBinding> bindings;
     std::vector<ScenarioGraphResource> graphResources;
@@ -803,14 +819,14 @@ json getScenario(const std::string &inputFile, bool addBoundaries, bool noPlaceh
     const auto resourceOffset = headerDecoder->GetModelResourceTableOffset();
     const auto resourceSize = headerDecoder->GetModelResourceTableSize();
     std::unique_ptr<ModelResourceTableDecoder> modelResourceDecoder =
-        CreateModelResourceTableDecoder(mapped.ptr(resourceOffset), resourceSize);
+        CreateModelResourceTableDecoder(mappedRangeOrThrow(mapped, resourceOffset, resourceSize), resourceSize);
     if (modelResourceDecoder == nullptr) {
         throw std::runtime_error("Invalid model resource table");
     }
     const auto sequenceOffset = headerDecoder->GetModelSequenceTableOffset();
     const auto sequenceSize = headerDecoder->GetModelSequenceTableSize();
     std::unique_ptr<ModelSequenceTableDecoder> modelSequenceDecoder =
-        CreateModelSequenceTableDecoder(mapped.ptr(sequenceOffset), sequenceSize);
+        CreateModelSequenceTableDecoder(mappedRangeOrThrow(mapped, sequenceOffset, sequenceSize), sequenceSize);
     if (modelSequenceDecoder == nullptr) {
         throw std::runtime_error("Invalid model sequeqnce table section");
     }
@@ -887,8 +903,9 @@ json getScenario(const std::string &inputFile, bool addBoundaries, bool noPlaceh
         }
     }
 
-    const auto modules =
-        parseModuleTable(mapped.ptr(headerDecoder->GetModuleTableOffset()), headerDecoder->GetModuleTableSize());
+    const auto modules = parseModuleTable(
+        mappedRangeOrThrow(mapped, headerDecoder->GetModuleTableOffset(), headerDecoder->GetModuleTableSize()),
+        headerDecoder->GetModuleTableSize());
     std::vector<ScenarioShaderSubstitutions> shaderSubstitutions;
     std::vector<ScenarioShaderResource> shaderResources;
     for (const auto &m : modules) {
@@ -971,9 +988,9 @@ json getScenario(const std::string &inputFile, bool addBoundaries, bool noPlaceh
 }
 
 json getFile(const std::string &inputFile) {
-    MemoryMap mapped(inputFile);
+    MemoryMap mapped = mapFile(inputFile);
 
-    std::unique_ptr<HeaderDecoder> headerDecoder = parseHeader(mapped.ptr(), static_cast<uint64_t>(mapped.size()));
+    std::unique_ptr<HeaderDecoder> headerDecoder = parseHeader(mapped.data(), static_cast<uint64_t>(mapped.size()));
     Header header(headerDecoder->GetMajor(), headerDecoder->GetMinor(), headerDecoder->GetPatch());
 
     const auto moduleOffset = headerDecoder->GetModuleTableOffset();
@@ -985,10 +1002,13 @@ json getFile(const std::string &inputFile) {
     const auto constantsOffset = headerDecoder->GetConstantsOffset();
     const auto constantsSize = headerDecoder->GetConstantsSize();
 
-    const auto modules = parseModuleTable(mapped.ptr(moduleOffset), moduleSize);
-    const auto resources = vgfutils::parseModelResourceTable(mapped.ptr(resourceOffset), resourceSize);
-    const auto modelSequence = vgfutils::parseModelSequenceTable(mapped.ptr(sequenceOffset), sequenceSize);
-    const auto constants = vgfutils::parseConstantSection(mapped.ptr(constantsOffset), constantsSize);
+    const auto modules = parseModuleTable(mappedRangeOrThrow(mapped, moduleOffset, moduleSize), moduleSize);
+    const auto resources =
+        vgfutils::parseModelResourceTable(mappedRangeOrThrow(mapped, resourceOffset, resourceSize), resourceSize);
+    const auto modelSequence =
+        vgfutils::parseModelSequenceTable(mappedRangeOrThrow(mapped, sequenceOffset, sequenceSize), sequenceSize);
+    const auto constants =
+        vgfutils::parseConstantSection(mappedRangeOrThrow(mapped, constantsOffset, constantsSize), constantsSize);
     validateParsedReferences(modules, resources, modelSequence, constants);
 
     json json;

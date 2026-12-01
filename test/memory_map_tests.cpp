@@ -29,10 +29,17 @@ TEST(MemoryMap, PreservesMappedFileContents) {
     const std::vector<uint8_t> expectedData{0x10, 0x20, 0x30};
     const auto path = writeFile(tempFolder, expectedData);
 
-    const MemoryMap mapped(path.string());
+    MemoryMap mapped;
+    ASSERT_FALSE(MemoryMap::open(path, mapped));
 
     EXPECT_EQ(mapped.size(), expectedData.size());
-    EXPECT_EQ(std::memcmp(mapped.ptr(), expectedData.data(), expectedData.size()), 0);
+    EXPECT_EQ(std::memcmp(mapped.data(), expectedData.data(), expectedData.size()), 0);
+    std::string_view bytes;
+    ASSERT_FALSE(mapped.view(0, mapped.size(), bytes));
+    EXPECT_EQ(bytes.data(), mapped.data());
+    EXPECT_EQ(bytes.size(), expectedData.size());
+    EXPECT_EQ(mapped.view(1, std::numeric_limits<size_t>::max(), bytes), std::errc::result_out_of_range);
+    EXPECT_EQ(bytes.size(), expectedData.size());
 }
 
 TEST(MemoryMap, AllowsConcurrentReadMappings) {
@@ -40,20 +47,23 @@ TEST(MemoryMap, AllowsConcurrentReadMappings) {
     const std::vector<uint8_t> expectedData{0x10, 0x20, 0x30};
     const auto path = writeFile(tempFolder, expectedData);
 
-    const MemoryMap first(path.string());
-    const MemoryMap second(path.string());
+    MemoryMap first;
+    ASSERT_FALSE(MemoryMap::open(path, first));
+    MemoryMap second;
+    ASSERT_FALSE(MemoryMap::open(path, second));
 
     EXPECT_EQ(first.size(), expectedData.size());
     EXPECT_EQ(second.size(), expectedData.size());
-    EXPECT_EQ(std::memcmp(first.ptr(), expectedData.data(), expectedData.size()), 0);
-    EXPECT_EQ(std::memcmp(second.ptr(), expectedData.data(), expectedData.size()), 0);
+    EXPECT_EQ(std::memcmp(first.data(), expectedData.data(), expectedData.size()), 0);
+    EXPECT_EQ(std::memcmp(second.data(), expectedData.data(), expectedData.size()), 0);
 }
 
 TEST(MemoryMap, AcceptsSatisfiedRequiredAlignment) {
     const TempFolder tempFolder("memory_map");
     const auto path = writeFile(tempFolder, {0x01});
 
-    const MemoryMap mapped(path.string(), 1);
+    MemoryMap mapped;
+    ASSERT_FALSE(MemoryMap::open(path, mapped, 1));
 
     EXPECT_EQ(mapped.size(), 1);
 }
@@ -62,8 +72,9 @@ TEST(MemoryMap, RejectsInvalidRequiredAlignment) {
     const TempFolder tempFolder("memory_map");
     const auto path = writeFile(tempFolder, {0x01});
 
-    EXPECT_THROW(MemoryMap(path.string(), 0), std::invalid_argument);
-    EXPECT_THROW(MemoryMap(path.string(), 3), std::invalid_argument);
+    MemoryMap mapped;
+    EXPECT_EQ(MemoryMap::open(path, mapped, 0), std::errc::invalid_argument);
+    EXPECT_EQ(MemoryMap::open(path, mapped, 3), std::errc::invalid_argument);
 }
 
 TEST(MemoryMap, RejectsRequiredAlignmentNotMetByMapping) {
@@ -71,5 +82,6 @@ TEST(MemoryMap, RejectsRequiredAlignmentNotMetByMapping) {
     const auto path = writeFile(tempFolder, {0x01});
     constexpr size_t UNSUPPORTED_ALIGNMENT = size_t{1} << (std::numeric_limits<size_t>::digits - 1);
 
-    EXPECT_THROW(MemoryMap(path.string(), UNSUPPORTED_ALIGNMENT), std::runtime_error);
+    MemoryMap mapped;
+    EXPECT_EQ(MemoryMap::open(path, mapped, UNSUPPORTED_ALIGNMENT), std::errc::invalid_argument);
 }

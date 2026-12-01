@@ -4,6 +4,7 @@
  */
 
 #include "vgf-utils/numpy.hpp"
+#include "mapped_range.hpp"
 
 #include <array>
 #include <cstdint>
@@ -13,6 +14,8 @@
 namespace mlsdk::vgfutils::numpy {
 
 namespace {
+
+using mlsdk::vgfutils::detail::mappedRangeOrThrow;
 
 constexpr std::array<char, 6> NUMPY_MAGIC_BYTES = {'\x93', 'N', 'U', 'M', 'P', 'Y'};
 
@@ -199,22 +202,24 @@ DataPtr parse(const MemoryMap &mapped) {
     size_t headerOffset = 0;
 
     // check magic string
-    if (std::memcmp(mapped.ptr(), NUMPY_MAGIC_BYTES.data(), NUMPY_MAGIC_BYTES.size()) != 0) {
+    if (std::memcmp(mappedRangeOrThrow(mapped, 0, NUMPY_MAGIC_BYTES.size()), NUMPY_MAGIC_BYTES.data(),
+                    NUMPY_MAGIC_BYTES.size()) != 0) {
         throw std::runtime_error("invalid NumPy file format");
     }
 
     headerOffset += NUMPY_MAGIC_BYTES.size();
-    majorVersion = *reinterpret_cast<const uint8_t *>(mapped.ptr(headerOffset));
+    majorVersion = *reinterpret_cast<const uint8_t *>(mappedRangeOrThrow(mapped, headerOffset, 1));
     headerOffset += 2;
 
     // check version
     if (majorVersion == 1) {
-        uint16_t headerLenV1 = *reinterpret_cast<const uint16_t *>(mapped.ptr(headerOffset));
+        uint16_t headerLenV1 =
+            *reinterpret_cast<const uint16_t *>(mappedRangeOrThrow(mapped, headerOffset, sizeof(uint16_t)));
         headerLen = headerLenV1;
         headerOffset += sizeof(headerLenV1);
 
     } else if (majorVersion == 2) {
-        headerLen = *reinterpret_cast<const uint32_t *>(mapped.ptr(headerOffset));
+        headerLen = *reinterpret_cast<const uint32_t *>(mappedRangeOrThrow(mapped, headerOffset, sizeof(uint32_t)));
         headerOffset += sizeof(headerLen);
 
     } else {
@@ -222,7 +227,7 @@ DataPtr parse(const MemoryMap &mapped) {
     }
 
     // parse header dict
-    std::string dict(reinterpret_cast<const char *>(mapped.ptr(headerOffset)), headerLen);
+    std::string dict(reinterpret_cast<const char *>(mappedRangeOrThrow(mapped, headerOffset, headerLen)), headerLen);
 
     DataPtr dataPtr;
     // get dtype
@@ -247,13 +252,13 @@ DataPtr parse(const MemoryMap &mapped) {
 
     // set dataPtr to start of numpy data
     headerOffset += headerLen;
-    dataPtr.ptr = reinterpret_cast<const char *>(mapped.ptr(headerOffset));
 
     // consistency check: verify that all data is mapped
-    if (headerOffset + dataPtr.size() > mapped.size()) {
+    if (headerOffset >= mapped.size() || dataPtr.size() > mapped.size() - headerOffset) {
         throw std::runtime_error("data size exceeds the mapped memory size");
     }
 
+    dataPtr.ptr = static_cast<const char *>(mappedRangeOrThrow(mapped, headerOffset, dataPtr.size()));
     return dataPtr;
 }
 

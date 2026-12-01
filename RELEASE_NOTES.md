@@ -32,6 +32,9 @@
 
 ### Breaking Changes
 
+- Replaced throwing `MemoryMap` construction and offset access with checked
+  `open()` and byte-range `view()` operations. The mapping owner is nonthrowing;
+  VGF tools translate errors at their existing application boundaries.
 - Changed resource `ExtraConfig` from a union to a table of optional metadata.
   The decoder still reads sampler metadata from older files.
 - Removed support for directly constructing or subclassing the abstract Python
