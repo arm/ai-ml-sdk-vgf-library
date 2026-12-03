@@ -4,6 +4,7 @@
  */
 
 #include "vgf_updater.hpp"
+#include "mapped_range.hpp"
 #include "parse_vgf.hpp"
 #include "vgf-utils/memory_map.hpp"
 #include "vgf/decoder.hpp"
@@ -28,6 +29,8 @@ using namespace vgflib;
 using namespace vgfutils;
 
 namespace {
+
+using mlsdk::vgfutils::detail::mappedRangeOrThrow;
 
 void requireIndexInBounds(uint32_t referencedValue, size_t entryCount, std::string_view section, std::string_view field,
                           uint32_t ownerId) {
@@ -97,8 +100,9 @@ ResourceRef encodeResource(const Resource &resource, Encoder &encoder) {
 }
 
 std::vector<ModuleRef> extractModules(const HeaderDecoder &headerDecoder, const MemoryMap &mapped, Encoder &encoder) {
-    auto moduleDecoder =
-        CreateModuleTableDecoder(mapped.ptr(headerDecoder.GetModuleTableOffset()), headerDecoder.GetModuleTableSize());
+    auto moduleDecoder = CreateModuleTableDecoder(
+        mappedRangeOrThrow(mapped, headerDecoder.GetModuleTableOffset(), headerDecoder.GetModuleTableSize()),
+        headerDecoder.GetModuleTableSize());
     if (moduleDecoder == nullptr) {
         throw std::runtime_error("Module table could not be decoded safely");
     }
@@ -148,7 +152,8 @@ std::unordered_map<uint32_t, Constant> decodeConstants(const HeaderDecoder &head
     }
 
     const auto constantsOffset = headerDecoder.GetConstantsOffset();
-    const auto parsedConstants = parseConstantSection(mapped.ptr(constantsOffset), constantsSize);
+    const auto parsedConstants =
+        parseConstantSection(mappedRangeOrThrow(mapped, constantsOffset, constantsSize), constantsSize);
     for (const auto &segment : sequenceTable.mSegments) {
         for (const auto constantIdx : segment.mConstants) {
             if (constantsByIndex.find(constantIdx) != constantsByIndex.end()) {
@@ -281,9 +286,12 @@ void writeOutput(const std::string &outputPath, Encoder &encoder) {
 } // namespace
 
 void update(const std::string &inputPath, const std::string &outputPath) {
-    MemoryMap mapped(inputPath);
+    MemoryMap mapped;
+    if (const auto error = MemoryMap::open(inputPath, mapped)) {
+        throw std::system_error(error, "Could not map input file " + inputPath);
+    }
     const auto headerDecoder =
-        CreateHeaderDecoder(mapped.ptr(), static_cast<uint64_t>(HeaderSize()), static_cast<uint64_t>(mapped.size()));
+        CreateHeaderDecoder(mapped.data(), static_cast<uint64_t>(HeaderSize()), static_cast<uint64_t>(mapped.size()));
     if (!headerDecoder) {
         throw std::runtime_error("Invalid VGF file: header or section verification failed");
     }
@@ -299,13 +307,16 @@ void update(const std::string &inputPath, const std::string &outputPath) {
 
     const auto moduleRefs = extractModules(*headerDecoder, mapped, *encoder);
 
-    const auto resourceTable = parseModelResourceTable(mapped.ptr(headerDecoder->GetModelResourceTableOffset()),
-                                                       headerDecoder->GetModelResourceTableSize());
+    const auto resourceTable =
+        parseModelResourceTable(mappedRangeOrThrow(mapped, headerDecoder->GetModelResourceTableOffset(),
+                                                   headerDecoder->GetModelResourceTableSize()),
+                                headerDecoder->GetModelResourceTableSize());
     const auto resourceRefs = collectResources(resourceTable, *encoder);
 
     const auto modelSequenceTableOffset = headerDecoder->GetModelSequenceTableOffset();
     const auto modelSequenceTableSize = headerDecoder->GetModelSequenceTableSize();
-    const auto sequenceTable = parseModelSequenceTable(mapped.ptr(modelSequenceTableOffset), modelSequenceTableSize);
+    const auto sequenceTable = parseModelSequenceTable(
+        mappedRangeOrThrow(mapped, modelSequenceTableOffset, modelSequenceTableSize), modelSequenceTableSize);
 
     const auto constantsByIndex = decodeConstants(*headerDecoder, mapped, sequenceTable, resourceTable.size());
 

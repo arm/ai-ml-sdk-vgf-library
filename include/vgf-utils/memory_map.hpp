@@ -5,23 +5,32 @@
 #pragma once
 
 #include <cstddef>
-#include <string>
+#include <filesystem>
+#include <string_view>
+#include <system_error>
 
 class MemoryMap {
   public:
-    explicit MemoryMap(const std::string &filename);
-    /// Maps filename and throws if its base address does not satisfy requiredAlignment.
-    /// No aligned copy is made.
-    MemoryMap(const std::string &filename, size_t requiredAlignment);
+    MemoryMap() noexcept = default;
+    /// Map a nonempty regular file read-only. Failure preserves output.
+    /// Alignment must be a nonzero power of two; no aligned copy is made.
+    /// Native I/O errors are preserved; invalid/empty input reports invalid_argument.
+    /// Path construction and diagnostic formatting are caller responsibilities.
+    [[nodiscard]] static std::error_code open(const std::filesystem::path &filename, MemoryMap &output,
+                                              size_t requiredAlignment = 1) noexcept;
     MemoryMap(const MemoryMap &) = delete;
     MemoryMap &operator=(const MemoryMap &) = delete;
     MemoryMap(MemoryMap &&other) noexcept;
     MemoryMap &operator=(MemoryMap &&other) noexcept;
+    ~MemoryMap() noexcept;
 
-    ~MemoryMap();
-
-    const void *ptr(size_t offset = 0) const;
-    size_t size() const { return size_; }
+    /// Borrowed bytes expire when their owner is replaced, moved from, or destroyed.
+    /// Do not truncate mapped files. An empty owner has null data and zero size.
+    const void *data() const noexcept { return addr_; }
+    size_t size() const noexcept { return size_; }
+    /// Obtain a checked byte range; failure preserves output. An empty range at
+    /// size() is valid. No allocation or exception-based error reporting is used.
+    [[nodiscard]] std::error_code view(size_t offset, size_t length, std::string_view &output) const noexcept;
 
   private:
 #ifdef _WIN32
