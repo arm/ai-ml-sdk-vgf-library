@@ -13,6 +13,10 @@ The VGF Library produces logging messages. The Logging C API allows you to proce
 
   mlsdk_logging_enable(loggingCallback);
 
+Callbacks must not throw. Messages are null-terminated and borrowed for the call.
+Passing a null callback disables logging. Synchronize registration with logging
+and do not change registration while a callback is running.
+
 To disable logging, use the following function:
 
 .. code-block:: cpp

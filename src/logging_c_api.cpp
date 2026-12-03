@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: Copyright 2024-2025 Arm Limited and/or its affiliates <open-source-office@arm.com>
+ * SPDX-FileCopyrightText: Copyright 2024-2026 Arm Limited and/or its affiliates <open-source-office@arm.com>
  * SPDX-License-Identifier: Apache-2.0
  */
 
@@ -13,7 +13,7 @@ namespace {
 void noLogging(mlsdk_logging_log_level, const char *) {}
 mlsdk_logging_callback callback = noLogging;
 
-void callbackWrapper(LogLevel logLevel, const std::string &message) {
+void callbackWrapper(LogLevel logLevel, const std::string &message, void *) noexcept {
     switch (logLevel) {
     case (LogLevel::INFO):
         callback(mlsdk_logging_log_level_info, message.c_str());
@@ -33,7 +33,7 @@ void callbackWrapper(LogLevel logLevel, const std::string &message) {
 
 void mlsdk_logging_enable(mlsdk_logging_callback newCallback) {
     callback = newCallback;
-    EnableLogging(callbackWrapper);
+    EnableLogging(newCallback != nullptr ? callbackWrapper : nullptr);
 }
 
 void mlsdk_logging_disable() { DisableLogging(); }

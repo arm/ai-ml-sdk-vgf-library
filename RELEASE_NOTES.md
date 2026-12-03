@@ -32,6 +32,11 @@
 
 ### Breaking Changes
 
+- Changed C++ logging callbacks to nonthrowing function pointers with optional
+  caller-owned context. Message strings and the C callback signature are
+  unchanged. Exception-enabled applications can keep existing handlers through
+  `vgfutils::logging` in `vgf-utils/logging.hpp`; the adapter drops messages whose
+  callback throws. Null callbacks disable logging.
 - Replaced throwing `MemoryMap` construction and offset access with checked
   `open()` and byte-range `view()` operations. The mapping owner is nonthrowing;
   VGF tools translate errors at their existing application boundaries.

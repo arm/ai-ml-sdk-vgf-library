@@ -52,7 +52,9 @@ typedef enum {
  * @brief Function signature for the logging callback
  *
  * @param logLevel Log level of the message
- * @param message Log message
+ * @param message Null-terminated message borrowed for the duration of the callback.
+ * The callback must not throw. Registration and logging must be externally synchronized;
+ * do not change registration while a callback is running.
  */
 typedef void mlsdk_logging_callback_fn(mlsdk_logging_log_level logLevel, const char *message);
 
@@ -64,7 +66,7 @@ typedef mlsdk_logging_callback_fn *mlsdk_logging_callback;
 /**
  * @brief Enables logging functionality
  *
- * @param callback Callback that should be used for processing the log messages
+ * @param callback Callback that should be used for processing the log messages, or NULL to disable logging
  */
 MLSDKAPI void mlsdk_logging_enable(mlsdk_logging_callback callback);
 
