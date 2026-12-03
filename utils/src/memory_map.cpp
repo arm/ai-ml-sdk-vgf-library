@@ -40,7 +40,7 @@ MemoryMap::MemoryMap(const std::string &filename, size_t requiredAlignment) {
 
     try {
 #ifdef _WIN32
-        const HANDLE hFile = CreateFile(filename.c_str(), GENERIC_READ, 0, nullptr, OPEN_EXISTING,
+        const HANDLE hFile = CreateFile(filename.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING,
                                         FILE_ATTRIBUTE_NORMAL | FILE_FLAG_OVERLAPPED, nullptr);
         if (hFile == INVALID_HANDLE_VALUE) {
             throw std::runtime_error("Could not open file " + filename);

@@ -35,6 +35,20 @@ TEST(MemoryMap, PreservesMappedFileContents) {
     EXPECT_EQ(std::memcmp(mapped.ptr(), expectedData.data(), expectedData.size()), 0);
 }
 
+TEST(MemoryMap, AllowsConcurrentReadMappings) {
+    const TempFolder tempFolder("memory_map");
+    const std::vector<uint8_t> expectedData{0x10, 0x20, 0x30};
+    const auto path = writeFile(tempFolder, expectedData);
+
+    const MemoryMap first(path.string());
+    const MemoryMap second(path.string());
+
+    EXPECT_EQ(first.size(), expectedData.size());
+    EXPECT_EQ(second.size(), expectedData.size());
+    EXPECT_EQ(std::memcmp(first.ptr(), expectedData.data(), expectedData.size()), 0);
+    EXPECT_EQ(std::memcmp(second.ptr(), expectedData.data(), expectedData.size()), 0);
+}
+
 TEST(MemoryMap, AcceptsSatisfiedRequiredAlignment) {
     const TempFolder tempFolder("memory_map");
     const auto path = writeFile(tempFolder, {0x01});
