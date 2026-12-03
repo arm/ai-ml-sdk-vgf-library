@@ -103,9 +103,10 @@ required by the ML SDK VGF Library in `<repo_root>/dependencies/`.
 
 The build system must have:
 
-- C/C++ 17 compiler: GCC, or optionally Clang on Linux and MSVC on Windows®.
-- CMake 3.25 or later.
-- Ninja 1.8.2 or later.
+- C/C++ 17 compiler: GCC or Clang on Linux, Clang on Darwin, or MSVC on
+  Windows®.
+- CMake 3.31 or later.
+- Ninja 1.11 or later.
 - Python 3.11 or later and `uv` 0.13.4. Test and tooling dependencies are
   declared in `pyproject.toml` and locked in `uv.lock`.
 
@@ -149,7 +150,7 @@ Run build commands with `uv run --no-sync python scripts/build.py` to use the
 locked environment.
 
 To build only the documentation without configuring or compiling VGF Library,
-use a separate CMake build directory. This requires CMake 3.25 or later,
+use a separate CMake build directory. This requires CMake 3.31 or later,
 Ninja, Doxygen 1.9.1 or later, the locked Python tooling, PlantUML, Java,
 and Graphviz:
 

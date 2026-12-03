@@ -40,6 +40,9 @@
 
 ### Build, Packaging & Dependencies
 
+- **Breaking build change.** Source builds now require CMake 3.31 or later
+  and Ninja 1.11 or later. Standalone documentation builds also require
+  CMake 3.31 or later.
 - Aligned CMake Python discovery with the interpreter running `scripts/build.py`
   to prevent build and test Python version mismatches.
 - Windows® wheels no longer bundle `MSVCP140.dll`; they use the C++ runtime
