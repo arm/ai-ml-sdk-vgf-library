@@ -18,13 +18,16 @@ the relationships needed to prepare and execute the workload. The
 
 Modules are classified as graph or compute and can store SPIR-V™ binaries,
 GLSL source, or HLSL source. Modules can also omit their code so that a consumer
-can supply it later. VGF Library stores these representations without compiling
-source shaders or executing modules.
+can supply it later. The experimental ``ExternalDataGraphBinary`` marker
+identifies a graph module whose binary must be supplied separately by the
+consumer. The marker carries no binary bytes. VGF Library stores these
+representations without compiling source shaders or executing modules.
 
 A consumer that executes source modules must arrange their compilation.
-Scenario Runner and Workload Library support source modules for compute
-workloads when the corresponding compilation support is enabled. Applications
-using the decoder directly provide their own compilation integration.
+For VGF compute modules, Scenario Runner includes GLSL compilation and
+optionally enables HLSL compilation. Workload Library has separate build
+options for GLSL and HLSL compilation. Applications using the decoder directly
+provide their own compilation integration.
 
 Model Converter uses the encoder to produce VGF files. Scenario Runner and
 Workload Library decode VGF files through their separate runtime implementations;
@@ -122,6 +125,9 @@ Binding numbers 40 and 90 identify logical interfaces. Descriptor locations
 index. Reusing logical numbers across segments does not make their resources
 identical: A's output and B's input share MRT 1 explicitly. Module index 0
 identifies the shared implementation, not a position in the execution sequence.
+The shared ``mlsdk::vgfutils::parseModelInterface`` helper joins boundary slots with
+their MRT records, checks each resource index and category, and reports the
+resource's ordinal among all model inputs and outputs in MRT order.
 
 Constant-table entry 0 owns the encoded payload metadata and refers to constant
 resource MRT 3. Each segment explicitly maps graph constant ID 5 to that same
@@ -181,6 +187,13 @@ This division keeps the container layout and section interpretation inside the
 core while allowing producers and consumers to use the same public interfaces.
 See :doc:`file_format` for layout, alignment, and compatibility details.
 
+The experimental block scaling representation uses one model resource entry
+for the tensor. Its format describes the values, and a separate configuration
+stores the block shape and scale format. The resource decoder checks the
+configuration when it creates the resource table decoder. A constant's payload
+bytes remain in the constants section. The runtime determines whether it can
+execute a workload that uses this metadata.
+
 Tools and shared utilities
 ~~~~~~~~~~~~~~~~~~~~~~~~~~
 
@@ -192,6 +205,13 @@ provides NumPy file I/O and temporary-folder helpers. It is installed and
 exported for reuse by other SDK components, including Scenario Runner and
 Workload Library. These helpers sit outside the encoder and decoder core.
 
+``MemoryMap`` is a move-only owner of a read-only file mapping. Its checked
+``open`` and ``view`` operations return error codes and preserve their output
+arguments on failure. The caller can request alignment when opening the mapping.
+The check uses the mapped bytes directly. Views borrow storage and expire when
+the owner is replaced, moved from, or destroyed. Dump and Updater add
+contextual diagnostics when mapping or range checks fail.
+
 VGF Dump
 ^^^^^^^^
 
@@ -200,6 +220,11 @@ data, and generate a Scenario Runner JSON template. To explore execution,
 review and edit the generated template, supply its referenced resource, shader or
 binary files as needed, then run it with Scenario Runner. Dump itself does not
 execute the scenario.
+
+For experimental external data-graph binary markers, the template includes
+entries for the separately supplied binaries. For supported experimental
+block-scaled constants, NumPy export uses the resource metadata to split a
+values-first payload into separate value and scale files.
 
 .. uml:: puml/vgf-dump-components.puml
    :align: center
@@ -213,7 +238,8 @@ VGF Updater
 
 ``vgf_updater`` decodes a supported older VGF file and re-encodes its supported
 records into a new output file in the current format. If the input is already at
-the exact latest version, it exits without writing output.
+the exact latest version, it exits without writing output after checking the
+header and declared section ranges. That exit occurs before section decoding.
 
 .. uml:: puml/vgf-updater-components.puml
    :align: center
