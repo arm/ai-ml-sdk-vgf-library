@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: Copyright 2024-2025 Arm Limited and/or its affiliates <open-source-office@arm.com>
+ * SPDX-FileCopyrightText: Copyright 2024-2026 Arm Limited and/or its affiliates <open-source-office@arm.com>
  * SPDX-License-Identifier: Apache-2.0
  */
 
@@ -8,15 +8,21 @@
 namespace mlsdk::vgflib::logging {
 
 namespace {
-void noLogging(LogLevel, const std::string &) {}
+LoggingCallback loggingCallback = nullptr;
+void *loggingContext = nullptr;
 
-LoggingCallback vgflibLoggingCallback = noLogging;
-
-void log(LogLevel logLevel, const std::string &message) { vgflibLoggingCallback(logLevel, message); }
+void log(LogLevel logLevel, const std::string &message) noexcept {
+    if (loggingCallback != nullptr) {
+        loggingCallback(logLevel, message, loggingContext);
+    }
+}
 } // namespace
 
-void EnableLogging(const LoggingCallback &callback) { vgflibLoggingCallback = callback; }
-void DisableLogging() { vgflibLoggingCallback = noLogging; }
+void EnableLogging(LoggingCallback callback, void *userData) noexcept {
+    loggingCallback = callback;
+    loggingContext = callback != nullptr ? userData : nullptr;
+}
+void DisableLogging() noexcept { EnableLogging(nullptr); }
 
 std::ostream &operator<<(std::ostream &os, const LogLevel &logLevel) {
     switch (logLevel) {
@@ -37,12 +43,12 @@ std::ostream &operator<<(std::ostream &os, const LogLevel &logLevel) {
     return os;
 }
 
-void info(const std::string &message) { log(LogLevel::INFO, message); }
+void info(const std::string &message) noexcept { log(LogLevel::INFO, message); }
 
-void warning(const std::string &message) { log(LogLevel::WARNING, message); }
+void warning(const std::string &message) noexcept { log(LogLevel::WARNING, message); }
 
-void debug(const std::string &message) { log(LogLevel::DEBUG, message); }
+void debug(const std::string &message) noexcept { log(LogLevel::DEBUG, message); }
 
-void error(const std::string &message) { log(LogLevel::ERROR, message); }
+void error(const std::string &message) noexcept { log(LogLevel::ERROR, message); }
 
 } // namespace mlsdk::vgflib::logging

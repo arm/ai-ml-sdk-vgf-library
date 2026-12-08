@@ -5,6 +5,7 @@
 
 #pragma once
 
+#include "vgf-utils/logging.hpp"
 #include "vgf-utils/temp_folder.hpp"
 #include "vgf/encoder.h"
 #include "vgf/logging.hpp"
@@ -25,14 +26,15 @@ namespace mlsdk::vgflib::logging::utils {
 class Logger {
   public:
     Logger() {
-        EnableLogging([this](LogLevel, const std::string &message) { messages_.push_back(message); });
+        vgfutils::logging::EnableLogging(
+            [this](LogLevel, const std::string &message) { messages_.push_back(message); });
     }
     Logger(const Logger &) = delete;
     Logger &operator=(const Logger &) = delete;
     Logger(Logger &&) = delete;
     Logger &operator=(Logger &&) = delete;
 
-    ~Logger() { DisableLogging(); }
+    ~Logger() { vgfutils::logging::DisableLogging(); }
 
     bool contains(std::initializer_list<std::string_view> tokens) const {
         return std::any_of(messages_.begin(), messages_.end(), [tokens](const auto &msg) {

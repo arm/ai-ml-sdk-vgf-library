@@ -1,30 +1,25 @@
 VGF Logging C++ API
 ===================
 
-
-The VGF Library produces logging messages. The Logging C++ API allows you to process these logging messages. To enable the logging functionality, you must provide the callback function. The callback function accepts log level and message as input parameters:
+The core API accepts a nonthrowing callback and optional caller-owned context:
 
 .. code-block:: cpp
 
   #include "vgf/logging.hpp"
 
-  using namespace mlsdk::vgflib::logging;
-
-  void loggingCallback(LogLevel logLevel, const std::string& message) {
-    // Implementation of the logging callback
+  void logMessage(mlsdk::vgflib::logging::LogLevel level,
+                  const std::string& message, void* userData) noexcept {
+      // Forward to a nonthrowing application logger.
   }
 
-  EnableLogging(loggingCallback);
+  mlsdk::vgflib::logging::EnableLogging(logMessage);
+  mlsdk::vgflib::logging::DisableLogging();
 
-To disable logging, use the following function:
-
-.. code-block:: cpp
-
-  #include "vgf/logging.hpp"
-
-  using namespace mlsdk::vgflib::logging;
-
-  DisableLogging();
+For existing handlers that may throw, include ``vgf-utils/logging.hpp``, link
+``vgf-utils``, and use ``mlsdk::vgfutils::logging::EnableLogging(handler)`` and
+``DisableLogging()`` instead. The utility owns the callable and drops messages
+whose handler throws. Callback lifetime and synchronization requirements are
+documented in the headers.
 
 Logging API reference
 ---------------------

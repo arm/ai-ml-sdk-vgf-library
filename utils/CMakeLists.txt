@@ -6,6 +6,7 @@
 ###############################################################################
 add_library(vgf-utils STATIC)
 target_sources(vgf-utils PRIVATE
+    src/logging.cpp
     src/memory_map.cpp
     src/model_interface.cpp
     src/numpy.cpp
@@ -14,6 +15,7 @@ target_sources(vgf-utils PRIVATE
 target_include_directories(vgf-utils PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/../include>
     $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
+target_link_libraries(vgf-utils PUBLIC vgf)
 vgf_enable_coverage(vgf-utils)
 add_library(${VGF_NAMESPACE}::vgf-utils ALIAS vgf-utils)
 
