@@ -51,10 +51,13 @@ exist before calls that use them. The encoder copies constant bytes supplied to
 ``AddConstant``. Bindings, ordered segments and model inputs/outputs describe how
 the declared records relate; they do not execute the workload.
 
-.. uml:: puml/vgf-producer-workflow.puml
+.. figure:: assets/diagrams/vgf-producer-workflow.svg
+   :name: vgf-vgf-producer-workflow
    :align: center
-   :caption: Build and connect records, finalize metadata, then write a VGF asset.
    :alt: A producer creates an encoder, declares modules, resources and copied constants in a valid order, connects metadata and ordered segments, calls Finish, then WriteTo to produce a VGF artifact.
+   :width: 328.1875px
+
+   Declare records, connect a sequence, finalize and write the VGF asset.
 
 Call ``Finish`` after completing the metadata, then ``WriteTo`` with the output
 stream. Check its result and handle stream errors. Writing consumes the encoder's
@@ -71,10 +74,13 @@ applicable alignment; it does not validate all section contents or relationships
 Create the required section decoders and check the references and execution
 requirements needed by the consumer before using the records.
 
-.. uml:: puml/vgf-consumer-workflow.puml
+.. figure:: assets/diagrams/vgf-consumer-workflow.svg
+   :name: vgf-vgf-consumer-workflow
    :align: center
-   :caption: Checked decoding leads to inspection or an explicit runtime handoff.
    :alt: A consumer retains VGF backing, creates a header decoder, decodes required sections and checks references, then chooses inspection and extraction or hands data to a runtime or application that records Vulkan® work.
+   :width: 412.21875px
+
+   Checked decoding leads to inspection or an explicit runtime handoff.
 
 If a decoder cannot be created or a required check fails, the caller handles the
 error and stops that route. The inspection and execution choices above apply to
@@ -96,10 +102,13 @@ This synthetic VGF asset illustrates independent identifier spaces. It is not
 an example of exact Model Converter output. Two ordered GRAPH segments, A and B,
 reuse module-table entry 0, with compatible input/output resource descriptions.
 
-.. uml:: puml/vgf-record-example.puml
+.. figure:: assets/diagrams/vgf-record-example.svg
+   :name: vgf-vgf-record-example
    :align: center
-   :caption: Two segment uses share a module and a graph constant.
    :alt: Ordered GRAPH segments A and B both reference module 0. A reads MRT 0 and writes MRT 1; B reads MRT 1 and writes MRT 2. Both bind graph constant ID 5 to constant-table entry 0, whose resource is MRT 3.
+   :width: 483px
+
+   Two ordered segments share a module and a graph constant.
 
 .. list-table:: Example references
    :header-rows: 1
@@ -142,10 +151,13 @@ Public interfaces and implementation
 The C++ implementation is shared by the C and Python interfaces. The diagram
 shows the library's API calls and serialization dependencies.
 
-.. uml:: puml/vgf-components.puml
+.. figure:: assets/diagrams/vgf-components.svg
+   :name: vgf-vgf-components
    :align: center
-   :caption: VGF Library interfaces and serialization core.
    :alt: C and Python interfaces call the C++ encoder and decoders, which use FlatBuffers metadata and fixed header and constant layouts.
+   :width: 696px
+
+   VGF Library interfaces share one serialization core.
 
 The C++ API lives in the ``mlsdk::vgflib`` namespace. Its encoder constructs
 records and returns references used to connect them. ``Finish`` finalizes the
@@ -212,6 +224,14 @@ The check uses the mapped bytes directly. Views borrow storage and expire when
 the owner is replaced, moved from, or destroyed. Dump and Updater add
 contextual diagnostics when mapping or range checks fail.
 
+.. figure:: assets/diagrams/vgf-tools.svg
+   :name: vgf-vgf-tools
+   :align: center
+   :alt: VGF Dump and VGF Updater both use vgf-utils and the VGF Library core. Dump decodes, Updater decodes and encodes, and utilities read metadata through the core.
+   :width: 504px
+
+   Dump decodes; Updater decodes and re-encodes; both use shared utilities.
+
 VGF Dump
 ^^^^^^^^
 
@@ -226,11 +246,6 @@ entries for the separately supplied binaries. For supported experimental
 block-scaled constants, NumPy export uses the resource metadata to split a
 values-first payload into separate value and scale files.
 
-.. uml:: puml/vgf-dump-components.puml
-   :align: center
-   :caption: VGF Dump and shared VGF libraries.
-   :alt: VGF Dump uses vgf-utils for file handling and decoded records, and VGF Library for decoding.
-
 See :doc:`vgf_dump` for usage and supported options.
 
 VGF Updater
@@ -240,10 +255,5 @@ VGF Updater
 records into a new output file in the current format. If the input is already at
 the exact latest version, it exits without writing output after checking the
 header and declared section ranges. That exit occurs before section decoding.
-
-.. uml:: puml/vgf-updater-components.puml
-   :align: center
-   :caption: VGF Updater and shared VGF libraries.
-   :alt: VGF Updater uses vgf-utils for file handling and decoded records, and VGF Library for decoding and encoding.
 
 See :doc:`vgf_updater` for usage and supported options.

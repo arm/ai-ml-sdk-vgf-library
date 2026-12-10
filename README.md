@@ -151,8 +151,8 @@ locked environment.
 
 To build only the documentation without configuring or compiling VGF Library,
 use a separate CMake build directory. This requires CMake 3.31 or later,
-Ninja, Doxygen 1.9.1 or later, the locked Python tooling, PlantUML, Java,
-and Graphviz:
+Ninja, Doxygen 1.9.1 or later, and the locked Python tooling. Documentation
+builds use the committed SVG diagrams. Run:
 
 ```bash
 uv sync --locked --no-install-project --no-default-groups --group tooling
@@ -202,7 +202,7 @@ The ML SDK VGF Library is available on PyPI as the [ai-ml-sdk-vgf-library](https
 Install:
 
 ```bash
-pip install ai-ml-sdk-vgf-library
+pip install ai-ml-sdk-vgf-library==0.12.0
 ```
 
 The package installs the `vgf_dump` and `vgf_updater` commands:
@@ -219,9 +219,8 @@ Wheels with Python bindings support standard CPython builds only; free-threaded
 builds such as `cp314t` are not currently supported. Use a standard CPython
 environment, or use the native release archive if you only need the CLI tools.
 On an unsupported interpreter, pip may select an older compatible release.
-Specify the required version with
-`python -m pip install "ai-ml-sdk-vgf-library==<required-version>"` to prevent
-this fallback. Replace `<required-version>` with the release you intend to install.
+Specify the required version, for example
+`python -m pip install ai-ml-sdk-vgf-library==0.12.0`, to prevent this fallback.
 
 ## Install from source with pip
 

@@ -17,7 +17,7 @@ allocations or system calls. Validation and logging can construct diagnostic
 strings.
 
 Similar to the VGF C++ Decoder API, the C API uses the following execution flow in order to parse a VGF file.
-The VGF file has the following sections in the order specified (see enum ``mlsdk_section_name``)
+After the header, the VGF file has the following sections in the order specified (see enum ``mlsdk_section_name``)
 
   * :ref:`Modules Section`
   * :ref:`Model Sequence Section`
@@ -28,9 +28,10 @@ Each section of the VGF has its own decoder type. The memory requirement for eac
 Each section of the VGF has its corresponding call for creating its decoder, for example, ``mlsdk_decoder_create_module_table_decoder`` function for Module section. These calls return ``nullptr`` on invalid input. Then, the created decoder reads data pertaining to that VGF section.
 
 .. figure:: assets/c_decoder_main.svg
+   :name: vgf-c-decoder-main
    :align: center
-   :width: 420px
    :alt: Load backing, size and allocate header decoder storage, create and check the header decoder, then locate and separately decode required sections.
+   :width: 420px
 
    Header and section setup.
 
@@ -52,7 +53,6 @@ validation. Consumers must still check references and execution requirements.
    /* 5–6: use the section-specific pair listed below */
 
 
-|
 
 Modules Section
 ```````````````
@@ -71,12 +71,12 @@ You can use the following functions to retrieve module information through a mod
     * **GLSL kind, presence and source**: ``mlsdk_decoder_module_is_glsl``, ``mlsdk_decoder_module_has_glsl_code``, ``mlsdk_decoder_get_module_glsl_code``
     * **HLSL kind, presence and source**: ``mlsdk_decoder_module_is_hlsl``, ``mlsdk_decoder_module_has_hlsl_code``, ``mlsdk_decoder_get_module_hlsl_code``
 
-There can be more than one module entry in the module section of a VGF. To retrieve the number of modules, you can call ``mlsdk_decoder_get_module_table_num_entries``.
 
 .. figure:: assets/c_decoder_module_section.svg
+   :name: vgf-c-decoder-module-section
    :align: center
-   :width: 420px
    :alt: Allocate module-table decoder storage and check creation before iterating modules and inspecting code kind and presence.
+   :width: 420px
 
    Module-table decoding.
 
@@ -94,7 +94,6 @@ code and string pointers borrow the encoded backing; the decoder does not compil
 or execute the modules.
 
 
-|
 
 Model Sequence Section
 ``````````````````````
@@ -136,16 +135,17 @@ The following components of a segment have information (including MRT index) of 
     * **Segment outputs**: ``mlsdk_decoder_model_sequence_get_segment_output_binding_slot``
     * **Segment descriptors**: ``mlsdk_decoder_model_sequence_get_segment_descriptor_binding_slot``
 
- You can use the binding slot to read:
+You can use the binding slot to read:
 
     * Number of bindings of a binding slot of a segment component (inputs, outputs, descriptors): ``mlsdk_decoder_binding_slot_size``
     * Binding ids of entries in the binding slot: ``mlsdk_decoder_binding_slot_binding_id``
     * MRT indexes of entries in the binding slot: ``mlsdk_decoder_binding_slot_mrt_index``
 
 .. figure:: assets/c_decoder_model_sequence_section.svg
+   :name: vgf-c-decoder-model-sequence-section
    :align: center
-   :width: 420px
    :alt: Create a model-sequence decoder, check it, then get borrowed binding-slot handles and read them through the same decoder without allocating a binding decoder.
+   :width: 420px
 
    Model-sequence and binding-slot decoding.
 
@@ -169,7 +169,6 @@ allocate. Pass it back with the same model-sequence decoder for action 6:
    mlsdk_decoder_binding_slot_mrt_index
 
 
-|
 
 Model Resource Section
 ``````````````````````
@@ -177,7 +176,8 @@ This section describes the Model Resource Table (MRT). The MRT contains all the 
 
 Model Constants Section
 ```````````````````````
-The model constants section is the largest section of a VGF file, which contains VGF constants information.
+The section contains constant metadata and payload bytes; its size depends on the workload.
+See :doc:`file_format` for current raw constants and the accepted legacy representation.
 
 .. caution::
    The data in the constant section is stored in raw bytes, there are no endianness checks. The target host and the host where you create the VGF must use the same endianness.
@@ -189,13 +189,14 @@ To retrieve constant information through a constants table decoder, you can use 
     * **Data**: ``mlsdk_decoder_constant_table_get_data``
 
 .. figure:: assets/c_decoder_constants_section.svg
+   :name: vgf-c-decoder-constants-section
    :align: center
-   :width: 420px
    :alt: Query constant decoder memory requirements, allocate its object storage, create and check the decoder, then read constant count, MRT indices and borrowed data.
+   :width: 420px
 
    Constant-table decoding.
 
-Calls for actions 1–5, in order:
+Calls for actions 1–5, in order (action 5 uses both MRT-index and data getters):
 
 .. code-block:: c
 
@@ -212,8 +213,6 @@ It returns null for invalid section input. Keep the encoded backing alive and
 unchanged while borrowed constant data is used.
 
 
-|
-|
 
 C Decoder API Reference
 -----------------------

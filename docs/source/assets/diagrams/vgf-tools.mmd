@@ -1,0 +1,6 @@
+flowchart TD
+ dump[vgf_dump]:::sdk --> utils[vgf-utils]:::sdk
+ updater[vgf_updater]:::sdk --> utils
+ dump -->|decode| core[VGF Library<br/>encoder/decoders]:::sdk
+ updater -->|decode + encode| core
+ utils -->|read metadata| core
