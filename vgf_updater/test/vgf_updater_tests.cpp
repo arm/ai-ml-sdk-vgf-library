@@ -10,6 +10,8 @@
 #include <filesystem>
 #include <fstream>
 #include <gtest/gtest.h>
+#include <memory>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -109,4 +111,42 @@ TEST_F(VGFUpdaterTest, graphWithConstants) {
     EXPECT_TRUE(fs::exists(outputPath));
 
     EXPECT_TRUE(compareFiles(simpleConv2dVgfLatest, outputPath));
+}
+
+TEST_F(VGFUpdaterTest, PreservesExternalBinaryAndSpirvPlaceholder) {
+    using namespace mlsdk::vgflib;
+    auto original = CreateEncoder(1);
+    const auto external = original->DeclareExternalDataGraphBinaryModule("external");
+    const auto placeholder = original->AddModule(ModuleType::GRAPH, "placeholder", "main");
+    original->Finish();
+    std::stringstream input;
+    ASSERT_TRUE(original->WriteTo(input));
+    const auto decode = [](const std::string &bytes) {
+        const auto header = CreateHeaderDecoder(bytes.data(), HeaderSize(), bytes.size());
+        if (!header) {
+            return std::unique_ptr<ModuleTableDecoder>{};
+        }
+        return CreateModuleTableDecoder(bytes.data() + header->GetModuleTableOffset(), header->GetModuleTableSize());
+    };
+    const auto inputBytes = input.str();
+    const auto source = decode(inputBytes);
+    ASSERT_NE(source, nullptr);
+    auto updated = CreateEncoder(1);
+    const auto refs = mlsdk::vgf_updater::copyModules(*source, *updated);
+    ASSERT_EQ(refs.size(), 2U);
+    updated->Finish();
+    std::stringstream output;
+    ASSERT_TRUE(updated->WriteTo(output));
+    const auto outputBytes = output.str();
+    const auto result = decode(outputBytes);
+    ASSERT_NE(result, nullptr);
+    ASSERT_EQ(result->size(), 2U);
+    const auto binaryIndex = refs.at(external.reference).reference;
+    const auto shaderIndex = refs.at(placeholder.reference).reference;
+    EXPECT_TRUE(result->isExternalDataGraphBinary(binaryIndex));
+    EXPECT_EQ(result->getModuleName(binaryIndex), "external");
+    EXPECT_EQ(result->getModuleType(shaderIndex), ModuleType::GRAPH);
+    EXPECT_TRUE(result->isSPIRV(shaderIndex));
+    EXPECT_FALSE(result->hasSPIRVCode(shaderIndex));
+    EXPECT_EQ(result->getModuleEntryPoint(shaderIndex), "main");
 }

@@ -28,6 +28,36 @@ namespace mlsdk::vgf_updater {
 using namespace vgflib;
 using namespace vgfutils;
 
+std::vector<ModuleRef> copyModules(const ModuleTableDecoder &source, Encoder &encoder) {
+    const auto numModules = source.size();
+    std::vector<ModuleRef> moduleRefs;
+    moduleRefs.reserve(numModules);
+    for (uint32_t i = 0; i < numModules; i++) {
+        const auto moduleType = source.getModuleType(i);
+        const std::string moduleName = std::string(source.getModuleName(i));
+        const std::string entryPoint = std::string(source.getModuleEntryPoint(i));
+
+        if (source.isHLSL(i)) {
+            const std::string_view moduleCode = source.getHLSLModuleCode(i);
+            moduleRefs.push_back(
+                encoder.AddModule(moduleType, moduleName, entryPoint, ShaderType::HLSL, std::string(moduleCode)));
+        } else if (source.isGLSL(i)) {
+            const std::string_view moduleCode = source.getGLSLModuleCode(i);
+            moduleRefs.push_back(
+                encoder.AddModule(moduleType, moduleName, entryPoint, ShaderType::GLSL, std::string(moduleCode)));
+        } else if (source.hasSPIRVCode(i)) {
+            const auto moduleCode = source.getSPIRVModuleCode(i);
+            const std::vector<uint32_t> moduleCodeData(moduleCode.begin(), moduleCode.end());
+            moduleRefs.push_back(encoder.AddModule(moduleType, moduleName, entryPoint, moduleCodeData));
+        } else if (source.isSPIRV(i)) {
+            moduleRefs.push_back(encoder.AddModule(moduleType, moduleName, entryPoint));
+        } else if (source.isExternalDataGraphBinary(i)) {
+            moduleRefs.push_back(encoder.DeclareExternalDataGraphBinaryModule(moduleName));
+        }
+    }
+    return moduleRefs;
+}
+
 namespace {
 
 using mlsdk::vgfutils::detail::mappedRangeOrThrow;
@@ -106,33 +136,7 @@ std::vector<ModuleRef> extractModules(const HeaderDecoder &headerDecoder, const 
     if (moduleDecoder == nullptr) {
         throw std::runtime_error("Module table could not be decoded safely");
     }
-    const auto numModules = moduleDecoder->size();
-    std::vector<ModuleRef> moduleRefs;
-    moduleRefs.reserve(numModules);
-    for (uint32_t i = 0; i < numModules; i++) {
-        const auto moduleType = moduleDecoder->getModuleType(i);
-        const std::string moduleName = std::string(moduleDecoder->getModuleName(i));
-        const std::string entryPoint = std::string(moduleDecoder->getModuleEntryPoint(i));
-
-        if (moduleDecoder->isHLSL(i)) {
-            const std::string_view moduleCode = moduleDecoder->getHLSLModuleCode(i);
-            moduleRefs.push_back(
-                encoder.AddModule(moduleType, moduleName, entryPoint, ShaderType::HLSL, std::string(moduleCode)));
-        } else if (moduleDecoder->isGLSL(i)) {
-            const std::string_view moduleCode = moduleDecoder->getGLSLModuleCode(i);
-            moduleRefs.push_back(
-                encoder.AddModule(moduleType, moduleName, entryPoint, ShaderType::GLSL, std::string(moduleCode)));
-        } else if (moduleDecoder->hasSPIRVCode(i)) {
-            const auto moduleCode = moduleDecoder->getSPIRVModuleCode(i);
-            const std::vector<uint32_t> moduleCodeData(moduleCode.begin(), moduleCode.end());
-            moduleRefs.push_back(encoder.AddModule(moduleType, moduleName, entryPoint, moduleCodeData));
-        } else if (moduleDecoder->isSPIRV(i)) {
-            moduleRefs.push_back(encoder.AddModule(moduleType, moduleName, entryPoint));
-        } else if (moduleDecoder->isExternalDataGraphBinary(i)) {
-            moduleRefs.push_back(encoder.DeclareExternalDataGraphBinaryModule(moduleName));
-        }
-    }
-    return moduleRefs;
+    return copyModules(*moduleDecoder, encoder);
 }
 
 std::vector<ResourceRef> collectResources(const std::vector<Resource> &resourceTable, Encoder &encoder) {
