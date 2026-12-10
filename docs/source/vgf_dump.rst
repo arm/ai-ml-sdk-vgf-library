@@ -65,6 +65,29 @@ Use `--output <file.bin>` to save raw bytes, or omit `--output` to write them to
 This option outputs a template scenario file. The ML SDK Scenario Runner uses the template scenario file as an input file. The template scenario file describes what the scenario runner must execute. You must manually edit some file paths in the template scenario file.
 Shader resources and substitutions with placeholder paths are generated only for compute modules without embedded shader code.
 
+By default, the graph resource's ``src`` is relative to the output scenario's
+directory, matching Scenario Runner's CLI resource-path resolution. For example::
+
+  vgf_dump --input test/resources/model.vgf --output test/scenario.json --scenario-template
+
+This writes ``resources/model.vgf`` as the graph source. Colocated VGF and
+scenario files produce just the VGF filename. When writing to standard output
+using ``--output -``, the graph source contains only the VGF filename because
+there is no output directory to use.
+
+Use ``--scenario-base-dir DIR`` with ``--scenario-template`` to override the base
+directory, including when writing to standard output or generating a temporary
+scenario that will be moved later. Choose the scenario's final directory as the
+base. Relative input, output and base-directory arguments are interpreted from
+the tool's current working directory. Only the graph source changes; other
+template paths still need to be supplied by the caller.
+
+The paths are calculated lexically without resolving symbolic links; the base
+directory need not exist yet. Parent-directory components (``..``) are allowed.
+If no relative path can be formed, such as between different filesystem drives,
+the tool reports an error. Moving the artifacts preserves the graph reference
+only if their relative folder layout is preserved.
+
 `--scenario-template` is incompatible with `--dump-spirv`, `--dump-glsl`, `--dump-hlsl`, and `--dump-constant` options. For example, after creating a simple VGF file, the `--scenario-template` option produces:
 
 .. code-block:: json

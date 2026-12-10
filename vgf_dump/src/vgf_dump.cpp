@@ -776,7 +776,15 @@ void dumpNumpy(const std::string &inputFile, const std::string &outputFile, uint
 
 void dumpScenario(const std::string &inputFile, const std::string &outputFile, bool addBoundaries,
                   bool noPlaceholders) {
-    json json = getScenario(inputFile, addBoundaries, noPlaceholders);
+    dumpScenario(inputFile, outputFile, addBoundaries, noPlaceholders, "");
+}
+
+void dumpScenario(const std::string &inputFile, const std::string &outputFile, bool addBoundaries, bool noPlaceholders,
+                  const std::string &scenarioBaseDir) {
+    const auto baseDir = scenarioBaseDir.empty() && outputFile != "-"
+                             ? std::filesystem::absolute(outputFile).parent_path().string()
+                             : scenarioBaseDir;
+    json json = getScenario(inputFile, addBoundaries, noPlaceholders, baseDir);
     writeOutputJSON(outputFile, json);
 }
 
@@ -808,13 +816,26 @@ void getConstant(const std::string &inputFile, uint32_t index,
 }
 
 json getScenario(const std::string &inputFile, bool addBoundaries, bool noPlaceholders) {
+    return getScenario(inputFile, addBoundaries, noPlaceholders, "");
+}
+
+json getScenario(const std::string &inputFile, bool addBoundaries, bool noPlaceholders,
+                 const std::string &scenarioBaseDir) {
+    auto graphPath = std::filesystem::path(inputFile).filename();
+    if (!scenarioBaseDir.empty()) {
+        graphPath = std::filesystem::absolute(inputFile).lexically_normal().lexically_relative(
+            std::filesystem::absolute(scenarioBaseDir).lexically_normal());
+        if (graphPath.empty() || graphPath.is_absolute()) {
+            throw std::runtime_error("Cannot make the VGF path relative to the scenario base directory");
+        }
+    }
     MemoryMap mapped = mapFile(inputFile);
 
     std::unique_ptr<HeaderDecoder> headerDecoder = parseHeader(mapped.data(), static_cast<uint64_t>(mapped.size()));
 
     std::vector<ScenarioBinding> bindings;
     std::vector<ScenarioGraphResource> graphResources;
-    graphResources.emplace_back("vgf_graph_ref", std::filesystem::path(inputFile).filename().string());
+    graphResources.emplace_back("vgf_graph_ref", graphPath.generic_string());
 
     const auto resourceOffset = headerDecoder->GetModelResourceTableOffset();
     const auto resourceSize = headerDecoder->GetModelResourceTableSize();
