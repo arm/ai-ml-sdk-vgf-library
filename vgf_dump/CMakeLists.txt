@@ -40,3 +40,10 @@ mlsdk_generate_version_header(
 add_executable(${VGF_NAMESPACE}::vgf_dump ALIAS vgf_dump)
 
 install(TARGETS vgf_dump EXPORT ${VGF_PACKAGE_NAME}Config COMPONENT ${VGF_INSTALL_COMPONENT})
+
+if(ML_SDK_VGF_LIB_BUILD_TESTS)
+    add_executable(VGFScenarioTemplateTests ../test/scenario_template_tests.cpp)
+    target_link_libraries(VGFScenarioTemplateTests PRIVATE GTest::gtest_main static_vgf_dump)
+    target_compile_options(VGFScenarioTemplateTests PRIVATE ${ML_SDK_VGF_LIB_COMPILE_OPTIONS})
+    gtest_discover_tests(VGFScenarioTemplateTests PROPERTIES LABELS VGFScenarioTemplateTests)
+endif()

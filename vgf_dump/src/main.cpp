@@ -43,7 +43,16 @@ int main(int argc, char *argv[]) {
             .default_value(false)
             .implicit_value(true);
 
+        parser.add_argument("--scenario-base-dir")
+            .help("Override the graph path base directory (default: output directory); requires --scenario-template")
+            .metavar("DIR")
+            .nargs(1);
+
         parser.parse_args(argc, argv);
+        const auto scenarioBaseDir = parser.present<std::string>("--scenario-base-dir");
+        if (scenarioBaseDir && (!parser.get<bool>("--scenario-template") || scenarioBaseDir->empty())) {
+            throw std::runtime_error("--scenario-base-dir requires --scenario-template and a nonempty directory");
+        }
 
         std::string input = parser.get("--input");
         std::string output = parser.get("--output");
@@ -62,7 +71,7 @@ int main(int argc, char *argv[]) {
             }
         } else if (parser.get<bool>("--scenario-template")) {
             dumpScenario(input, output, parser.get<bool>("--scenario-template-add-boundaries"),
-                         parser.get<bool>("--scenario-template-no-placeholders"));
+                         parser.get<bool>("--scenario-template-no-placeholders"), scenarioBaseDir.value_or(""));
         } else {
             dumpFile(input, output);
         }

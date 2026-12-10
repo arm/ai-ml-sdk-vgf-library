@@ -17,6 +17,9 @@
 
 ### Highlights
 
+- Scenario templates now use graph paths relative to the output directory.
+  Added `vgf_dump --scenario-base-dir` to override that directory; stdout
+  retains filename-only graph paths unless a base directory is supplied.
 - Added paired NumPy export of block-scaled constant values and E8M0 scales
   through `vgf_dump --dump-constant`.
 - Added `vgf_dump --scenario-template-no-placeholders` to omit tensor and buffer

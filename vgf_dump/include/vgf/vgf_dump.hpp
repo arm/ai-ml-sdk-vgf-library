@@ -20,8 +20,13 @@ void dumpConstant(const std::string &inputFile, const std::string &outputFile, u
 
 void dumpNumpy(const std::string &inputFile, const std::string &outputFile, uint32_t index);
 
+/// Graph paths are relative to the output directory; stdout uses only the filename.
 void dumpScenario(const std::string &inputFile, const std::string &outputFile, bool addBoundaries,
                   bool noPlaceholders = false);
+
+/// Override the graph path base directory; an empty value uses the output directory.
+void dumpScenario(const std::string &inputFile, const std::string &outputFile, bool addBoundaries, bool noPlaceholders,
+                  const std::string &scenarioBaseDir);
 
 void dumpFile(const std::string &inputFile, const std::string &outputFile);
 
@@ -34,6 +39,10 @@ void getConstant(const std::string &inputFile, uint32_t index,
                  const std::function<void(const uint8_t *, size_t)> &callback);
 
 nlohmann::json getScenario(const std::string &inputFile, bool addBoundaries, bool noPlaceholders = false);
+
+/// An empty scenarioBaseDir preserves the filename-only graph path.
+nlohmann::json getScenario(const std::string &inputFile, bool addBoundaries, bool noPlaceholders,
+                           const std::string &scenarioBaseDir);
 
 nlohmann::json getFile(const std::string &inputFile);
 
