@@ -37,6 +37,15 @@ add_compile_definitions(
 
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_LIST_DIR}/cmake")
 
+if(NOT DEFINED CMAKE_INTERPROCEDURAL_OPTIMIZATION_RELEASE)
+    if(DEFINED CMAKE_INTERPROCEDURAL_OPTIMIZATION)
+        set(CMAKE_INTERPROCEDURAL_OPTIMIZATION_RELEASE "${CMAKE_INTERPROCEDURAL_OPTIMIZATION}")
+    elseif(NOT ML_SDK_VGF_LIB_ENABLE_COVERAGE)
+        include(CheckIPOSupported)
+        check_ipo_supported(RESULT CMAKE_INTERPROCEDURAL_OPTIMIZATION_RELEASE LANGUAGES C CXX)
+    endif()
+endif()
+
 include(flatbuffers)
 
 set(VGF_API_VERSION_MAJOR 0)
@@ -107,6 +116,11 @@ endif()
 add_subdirectory(schema)
 add_subdirectory(utils)
 add_subdirectory(src)
+
+# Installed archives must also link into applications built without LTO.
+if(CMAKE_INTERPROCEDURAL_OPTIMIZATION_RELEASE)
+    set_property(TARGET vgf vgf-utils PROPERTY INTERPROCEDURAL_OPTIMIZATION_RELEASE OFF)
+endif()
 
 add_subdirectory(samples)
 

@@ -2,6 +2,13 @@
 
 ---
 
+## Unreleased
+
+### Build, Packaging & Dependencies
+
+- Enabled link-time optimization for Release binaries on all platforms when the toolchain supports it.
+  Installed static libraries retain native code for applications built without LTO.
+
 ## Version 0.12.0 – *VGF 0.6.0 & Experimental Block-Scaled Tensors*
 
 ### Highlights
