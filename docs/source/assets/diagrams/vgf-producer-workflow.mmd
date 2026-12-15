@@ -1,0 +1,8 @@
+%%{init: {"themeVariables": {"fontSize": "18px"}}}%%
+flowchart TD
+ create[Create encoder]:::sdk --> declare[Declare modules / code<br/>or code-less placeholders,<br/>resources and constant payloads<br/>in a valid creation order]:::sdk
+ declare --> connect[Connect bindings, descriptors<br/>and push-constant metadata]:::sdk
+ connect --> sequence[Add ordered segments<br/>and model inputs / outputs]:::sdk
+ sequence --> finish[Finish:<br/>finalize metadata]:::sdk
+ finish --> write[WriteTo an output stream:<br/>consume copied constant buffers]:::sdk
+ write --> asset[VGF asset<br/>for consumers]:::data

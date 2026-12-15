@@ -1,0 +1,9 @@
+%%{init: {"themeVariables": {"fontSize": "18px"}, "flowchart": {"nodeSpacing": 10}}}%%
+flowchart TD
+ backing[Read or map VGF backing:<br/>retain unchanged bytes]:::app
+ backing --> header[Create header decoder:<br/>check compatibility and bounds]:::sdk
+ header --> sections[Create required section decoders:<br/>check section contents]:::sdk
+ sections --> checks[Check references and requirements<br/>needed by the consumer]:::app
+ checks --> choice{Consumer task?}:::condition
+ choice -->|inspect| inspect[Inspect /<br/>extract code<br/>and data]:::sdk
+ choice -->|execute| execute[Runtime /<br/>application:<br/>resolve supported code,<br/>bind resources and<br/>record Vulkan® work]:::app

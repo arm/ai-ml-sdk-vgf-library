@@ -21,18 +21,21 @@ The current section order is:
 5. Model Constants section
 
 .. figure:: assets/vgf_file_structure.svg
-   :alt: VGF file structure
+   :name: vgf-vgf-file-structure
    :align: center
    :width: 100%
+   :alt: Detailed VGF layout showing header section ranges, module and sequence records, model and segment input/output bindings, descriptor bindings, push-constant ranges, resource descriptions, and constant metadata and payload references.
 
-   Illustrative VGF layout, showing cross-references between the header, metadata tables, resources, segments,
-   bindings, and constants.
+   VGF layout and cross-references between header, metadata, resources, segments,
+   bindings and constants. Open the full-size diagram to inspect individual fields.
 
-The header's offsets address bytes from the start of the file. Metadata indexes
+How to read references: the header's offsets address bytes from the start of the file. Metadata indexes
 instead select table entries: ``module_index`` selects a module, ``mrt_index``
 selects a resource, and ``constant_table_index`` selects a constant record.
 Descriptor set and binding numbers describe interface locations, not byte
 addresses or Model Resource Table indexes.
+
+.. _vgf-constant-binding-fallback:
 
 For graph constants, ``constant_bindings`` explicitly pairs a graph constant ID
 with a constant-table index. When that field is absent, the decoder uses the
@@ -113,6 +116,15 @@ FlatBuffers Metadata Sections
 The Module Table, Model Sequence Table, and Model Resource Table sections are FlatBuffers buffers. Each section is
 verified independently before decoding.
 
+.. figure:: assets/diagrams/vgf-record-references.svg
+   :name: vgf-vgf-record-references
+   :align: center
+   :alt: ModuleTable contains Module and ModuleCode. ModelSequenceTable contains ordered SegmentInfo, which selects a module and contains descriptor sets, binding slots and graph constant bindings. Slots reference MRT entries; constant bindings pair graph IDs with constant-table indexes.
+   :width: 696px
+
+   Table indexes and descriptor locations identify different relationships.
+
+
 The Module Table stores ``Module`` entries:
 
 * ``type`` is ``COMPUTE`` or ``GRAPH``.
@@ -121,14 +133,20 @@ The Module Table stores ``Module`` entries:
   data-graph binary marker (``ExternalDataGraphBinary``). The marker contains no binary bytes.
 
 The Model Sequence Table stores model-level inputs and outputs plus ordered ``SegmentInfo`` entries. Segment metadata
-links runtime execution state together:
+links runtime execution state together. The sequence also stores model-level
+``inputs`` and ``outputs`` binding slots and ``input_names`` / ``output_names`` strings:
+
+* Segment ``type`` is ``COMPUTE`` or ``GRAPH``; ``name`` identifies the segment.
 
 * ``module_index`` indexes the Module Table.
 * ``set_infos`` stores descriptor sets. ``DescriptorSetInfo.set_index`` is explicit when present; ``UINT32_MAX`` means
-  it was omitted and decoders fall back to the descriptor's array position.
+  it was omitted and decoders fall back to the descriptor's array position. Each
+  descriptor set contains a ``bindings`` array of ``BindingSlot`` records.
 * ``inputs`` and ``outputs`` are ``BindingSlot`` arrays. Each binding slot records a descriptor ``binding`` and an
   ``mrt_index`` into the Model Resource Table.
-* ``constants`` stores indexes into the Model Constants metadata records.
+* ``constants`` is the legacy constant-table index list, also used as graph IDs when explicit bindings are absent.
+* ``constant_bindings`` pairs ``graph_constant_id`` with ``constant_table_index``. See
+  :ref:`constant-binding fallback <vgf-constant-binding-fallback>`; a present empty field does not trigger fallback.
 * ``dispatch_shape`` is expected to contain three elements when present.
 * ``push_constant_ranges`` stores Vulkan® stage flags, byte offsets, and byte sizes.
 
@@ -143,6 +161,20 @@ The Model Resource Table stores ``ModelResourceTableEntry`` records:
 * ``legacy_extra_config`` preserves sampler metadata written by older VGF files. New files leave it empty.
 * ``alias_group_id`` uses ``UINT32_MAX`` as the "no alias group" sentinel. Non-constant resources may share a group id
   to indicate shared storage.
+
+``SamplerConfig`` stores ``min_filter``, ``mag_filter``, ``address_mode_u``,
+``address_mode_v`` and ``border_color`` as ``uint32`` values.
+``ScaledTensorConfig`` stores a ``uint32`` ``block_shape`` array and a
+``ScaleFormat`` value in ``scale_format`` (currently ``E8M0``). These optional
+fields do not replace the resource category or shape/strides description.
+
+.. figure:: assets/diagrams/vgf-resource-metadata.svg
+   :name: vgf-vgf-resource-metadata
+   :align: center
+   :alt: Each MRT entry describes shape and strides, resource category and ExtraConfig. ExtraConfig may contain optional SamplerConfig and ScaledTensorConfig fields.
+   :width: 696px
+
+   Resource descriptions and optional sampler or scaling metadata.
 
 Model Constants Section
 -----------------------
