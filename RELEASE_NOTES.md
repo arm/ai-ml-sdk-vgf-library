@@ -2,36 +2,22 @@
 
 ---
 
-## Unreleased
-
-### Bug Fixes
-
-- Fixed `vgf_updater` to preserve GLSL and HLSL shader placeholders when
-  upgrading files.
-- Fixed `vgf_dump --scenario-template` to generate shader placeholders only
-  for compute modules without embedded code.
-- Fixed VGF encoding reporting success when writing an empty constant section
-  fails.
-- Report NumPy output write failures, including buffered writes that fail when
-  closing the file, instead of silently leaving incomplete output files.
+## Version 0.12.0 – *VGF 0.6.0 & Experimental Block-Scaled Tensors*
 
 ### Highlights
 
 - Scenario templates now use graph paths relative to the output directory.
   Added `vgf_dump --scenario-base-dir` to override that directory; stdout
   retains filename-only graph paths unless a base directory is supplied.
-- Added paired NumPy export of block-scaled constant values and E8M0 scales
-  through `vgf_dump --dump-constant`.
+- Added experimental block-scaled tensor metadata in the C, C++ and Python
+  APIs, `vgf_dump` scenario templates and `vgf_updater`, with paired NumPy
+  export of constant values and E8M0 scales through `vgf_dump --dump-constant`.
 - Added `vgf_dump --scenario-template-no-placeholders` to omit tensor and buffer
-  input/output file paths when generating a scenario template.
-- Added a VGF utility for mapping model-interface binding IDs to resource-table
+  input/output file paths from scenario templates.
+- Added a utility for mapping model-interface binding IDs to resource-table
   indices and deriving input/output resource ordinals.
-- Added experimental support for block-scaled tensor resource metadata in the
-  C, C++, and Python APIs, `vgf_dump` scenario templates, and `vgf_updater`.
-- New files use VGF 0.6.0.
-- Added an experimental module-code marker for external data-graph binaries.
-- Added experimental external data-graph binary entries to `vgf_dump`
-  scenario templates.
+- New files use VGF 0.6.0, with experimental external data-graph binary module
+  markers and corresponding `vgf_dump` scenario-template entries.
 
 ### Breaking Changes
 
@@ -49,6 +35,17 @@
   encoder and decoder classes. Create instances with `CreateEncoder()` and the
   corresponding `Create*Decoder()` factory functions instead.
 
+### Bug Fixes
+
+- Fixed `vgf_updater` to preserve GLSL and HLSL shader placeholders when
+  upgrading files.
+- Fixed `vgf_dump --scenario-template` to generate shader placeholders only
+  for compute modules without embedded code.
+- Fixed VGF encoding reporting success when writing an empty constant section
+  fails.
+- Report NumPy output write failures, including buffered writes that fail when
+  closing the file, instead of silently leaving incomplete output files.
+
 ### Build, Packaging & Dependencies
 
 - **Breaking build change.** Source builds now require CMake 3.31 or later
@@ -63,11 +60,9 @@
 - Added GCC code coverage reporting for native Linux C++ and Python unit-test
   builds.
 - Added `vgf_updater` as a pip-installed command alongside `vgf_dump`.
-- Limited wheel-native builds to the targets required by the Python extension
-  and packaged install payload instead of building every default CMake target.
-- Reused native libraries and tools across Python wheel builds in the same
-  platform and build configuration, keeping binding objects separate per ABI.
-  Preserved the object paths used by ordinary source and coverage builds.
+- Reduced wheel build work to the Python extension and packaged native payload,
+  reusing native libraries and tools within each platform/build configuration
+  while keeping binding objects separate per Python ABI.
 - Raised the minimum supported Python version from 3.10 to 3.11.
 
 ## Version 0.11.0 – *VGF 0.5.0, Constant Bindings & Decoder Hardening*
