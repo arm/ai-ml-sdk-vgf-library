@@ -6,6 +6,9 @@ The Encoder Application Program Interface is an offline tool that provides a set
 Encoder Example Usage
 ---------------------
 
+Use the object returned by ``CreateEncoder()`` through its ``Encoder`` interface.
+See :ref:`the C++ RTTI requirements <vgf-cpp-rtti>`.
+
 After you create the encoder object, you can create resources for a given segment. The VGF Encoder stores these resources in a model resource table. Resources are defined for the segment inputs, outputs, and constants:
 
 

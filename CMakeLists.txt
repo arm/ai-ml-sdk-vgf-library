@@ -70,6 +70,12 @@ option(ML_SDK_VGF_LIB_BUILD_SHARED "Build VGF as a shared library" OFF)
 option(ML_SDK_VGF_LIB_ENABLE_COVERAGE "Enable GCC code coverage instrumentation" OFF)
 option(ML_SDK_VGF_LIB_ENABLE_FUZZER  "Enable vgf_fuzzer, it requires clang/LLVM libFuzzer." OFF)
 
+if(MSVC)
+    set(ML_SDK_VGF_LIB_NO_RTTI_COMPILE_OPTION /GR-)
+else()
+    set(ML_SDK_VGF_LIB_NO_RTTI_COMPILE_OPTION -fno-rtti)
+endif()
+
 if(ML_SDK_VGF_LIB_ENABLE_COVERAGE)
     if(NOT CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
         message(FATAL_ERROR "ML_SDK_VGF_LIB_ENABLE_COVERAGE requires GCC")

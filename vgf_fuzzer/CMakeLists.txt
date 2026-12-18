@@ -28,6 +28,8 @@ target_compile_options(vgf_fuzzer PRIVATE
     ${ML_SDK_VGF_LIB_COMPILE_OPTIONS}
     -fsanitize=fuzzer,address,undefined
     -fsanitize-recover=address,undefined
+    # The C++ harness calls virtual methods on VGF objects built without RTTI.
+    -fno-sanitize=vptr
     -fno-omit-frame-pointer
     -fno-sanitize=leak
 )

@@ -20,7 +20,10 @@ function(vgf_configure_target target_name)
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/../include-c>
         $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
     )
-    target_compile_options(${target_name} PRIVATE ${ML_SDK_VGF_LIB_COMPILE_OPTIONS})
+    target_compile_options(${target_name} PRIVATE
+        ${ML_SDK_VGF_LIB_COMPILE_OPTIONS}
+        ${ML_SDK_VGF_LIB_NO_RTTI_COMPILE_OPTION}
+    )
     vgf_enable_coverage(${target_name})
 endfunction()
 
