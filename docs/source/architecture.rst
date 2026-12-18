@@ -169,6 +169,15 @@ functions support both allocated decoder objects and construction in
 caller-provided storage. See :doc:`encoder_api` and :doc:`decoder_api` for the
 construction sequence and API contracts.
 
+.. _vgf-cpp-rtti:
+
+The VGF core and utilities are built without C++ run-time type information
+(RTTI). Use encoder and decoder objects through the interface returned by the
+factory, including decoders constructed in caller-provided storage. Avoid
+expressions that query the object's dynamic type, such as ``typeid(*encoder)``,
+and casts that require RTTI. Applications can keep RTTI enabled for their own
+types.
+
 The C API wraps the same encoder and decoder implementation. The encoder uses an
 opaque handle that owns a C++ encoder, while the decoder API exposes opaque
 decoder pointers constructed in caller-provided storage. These wrappers translate

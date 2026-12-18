@@ -4,8 +4,7 @@
  */
 
 #include "header.hpp"
-#include "vgf/decoder.hpp"
-#include <pybind11/pybind11.h>
+#include "pybind_vgf_types.hpp"
 #include <pybind11/stl.h>
 
 namespace py = pybind11;

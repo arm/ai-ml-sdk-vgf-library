@@ -3,11 +3,10 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-#include "vgf/encoder.hpp"
+#include "pybind_vgf_types.hpp"
 
 #include <algorithm>
 #include <limits>
-#include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
 #include <sstream>
 

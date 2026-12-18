@@ -4,6 +4,8 @@ VGF Decoder C++ API
 
 The VGF Library decoder enables the parsing of VGF files. The VGF Library contains different sections and the methods for each section. The important sections are the Header section, Model Sequence Table, Module Table, Model Resource Table and the Constant Section.
 
+See :ref:`the C++ RTTI requirements <vgf-cpp-rtti>` for factory-created decoders.
+
 Header section decoding
 ```````````````````````
 

@@ -21,6 +21,10 @@
 
 ### Breaking Changes
 
+- The VGF core and utilities libraries now build without C++ run-time type
+  information (RTTI). C++ callers must avoid `typeid` and casts that require
+  dynamic type information on encoder and decoder objects returned by VGF
+  factories.
 - Changed C++ logging callbacks to nonthrowing function pointers with optional
   caller-owned context. Message strings and the C callback signature are
   unchanged. Exception-enabled applications can keep existing handlers through
