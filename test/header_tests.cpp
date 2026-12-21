@@ -16,6 +16,8 @@
 #include <array>
 #include <cstring>
 #include <sstream>
+#include <streambuf>
+#include <string>
 #include <vector>
 
 using namespace mlsdk::vgflib;
@@ -71,6 +73,33 @@ TEST(CppEncodeDecode, HeaderTest) {
                                    VGF_SECTION_ALIGNMENT_VALUE));
 }
 
+TEST(CppEncode, SectionPadding) {
+    // These names leave four bytes of padding after each of the first two tables.
+    auto encoder = CreateEncoder(pretendVulkanHeaderVersion);
+    const auto module = encoder->AddModule(ModuleType::GRAPH, "m", "main");
+    encoder->AddSegmentInfo(module, "s");
+    encoder->Finish();
+
+    std::ostringstream output;
+    ASSERT_TRUE(encoder->WriteTo(output));
+    const auto data = output.str();
+    const auto header = CreateHeaderDecoder(data.data(), HeaderSize(), data.size());
+    ASSERT_NE(header, nullptr);
+
+    const auto checkPadding = [&data](uint64_t end, uint64_t next) {
+        const std::string padding(4, '\0');
+        ASSERT_EQ(next, end + padding.size());
+        ASSERT_EQ(next, testutils::AlignUp(end, VGF_SECTION_ALIGNMENT_VALUE));
+        EXPECT_EQ(data.substr(static_cast<size_t>(end), padding.size()), padding);
+    };
+    checkPadding(header->GetModuleTableOffset() + header->GetModuleTableSize(), header->GetModelSequenceTableOffset());
+    checkPadding(header->GetModelSequenceTableOffset() + header->GetModelSequenceTableSize(),
+                 header->GetModelResourceTableOffset());
+    EXPECT_EQ(header->GetModelResourceTableOffset() + header->GetModelResourceTableSize(),
+              header->GetConstantsOffset());
+    EXPECT_EQ(header->GetConstantsOffset() + header->GetConstantsSize(), data.size());
+}
+
 TEST(CppDecode, WrongMagic) {
     std::array<char, HEADER_HEADER_SIZE_VALUE> data = {0};
     std::unique_ptr<HeaderDecoder> decoder =
@@ -123,12 +152,31 @@ TEST(CppDecode, MisalignedLegacyFormatSectionAccepted) {
 }
 
 TEST(CppEncode, FailToWrite) {
+    logging::utils::Logger logger;
     std::stringbuf roBuf("", std::ios_base::in); // read-only stream
     std::ostream roStream(&roBuf);
 
     std::unique_ptr<Encoder> encoder = CreateEncoder(pretendVulkanHeaderVersion);
     encoder->Finish();
-    ASSERT_TRUE(encoder->WriteTo(roStream) == false);
+    EXPECT_FALSE(encoder->WriteTo(roStream));
+    EXPECT_TRUE(logger.contains({"Failed to write header section"}));
+}
+
+TEST(CppEncode, ShortPaddingWrite) {
+    class ShortWriteBuffer : public std::streambuf {
+        std::streamsize xsputn(const char *, std::streamsize size) override {
+            // Only padding is shorter than the alignment in this model.
+            return size > 0 && size < static_cast<std::streamsize>(VGF_SECTION_ALIGNMENT_VALUE) ? size - 1 : size;
+        }
+    } buffer;
+    std::ostream output(&buffer);
+    logging::utils::Logger logger;
+    auto encoder = CreateEncoder(pretendVulkanHeaderVersion);
+    encoder->AddModule(ModuleType::GRAPH, "m", "main");
+    encoder->Finish();
+
+    EXPECT_FALSE(encoder->WriteTo(output));
+    EXPECT_TRUE(logger.contains({"Failed to write module section padding"}));
 }
 
 TEST(CDecode, HeaderTest) {

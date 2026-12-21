@@ -12,7 +12,6 @@ add_executable(VGFLibTests
   model_sequence_tests.cpp
   module_table_tests.cpp
   numpy_test.cpp
-  section_index_table_tests.cpp
   utils_tests.cpp
 )
 target_link_libraries(VGFLibTests PRIVATE

@@ -9,7 +9,6 @@
 #include "header.hpp"
 #include "internal_logging.hpp"
 #include "internal_types.hpp"
-#include "section_index_table.hpp"
 #include "utils.hpp"
 #include "vgf_generated.h"
 
@@ -17,11 +16,13 @@
 #include <vgf/vulkan_helpers.generated.hpp>
 
 #include <algorithm>
+#include <array>
+#include <cassert>
 #include <cstring>
-#include <fstream>
-#include <limits>
 #include <list>
-#include <stdexcept>
+#include <ostream>
+#include <string>
+#include <string_view>
 
 namespace mlsdk::vgflib {
 
@@ -75,6 +76,35 @@ VGF::ScaleFormat toVGF(ScaleFormat format) {
         assert(false && "unknown ScaleFormat");
         return VGF::ScaleFormat_E8M0;
     }
+}
+
+uint64_t nextSectionOffset(const SectionEntry &section) {
+    const auto offset = checkedAlignUp(section.offset + section.size, VGF_SECTION_ALIGNMENT_VALUE);
+    assert(offset.has_value());
+    return *offset;
+}
+
+bool writeSection(std::ostream &output, std::string_view name, const void *data, const SectionEntry &section,
+                  const SectionEntry &next) {
+    output.write(static_cast<const char *>(data), static_cast<std::streamsize>(section.size));
+    if (output.fail()) {
+        logging::error("Failed to write " + std::string(name) + " section");
+        return false;
+    }
+
+    const auto padding = next.offset - (section.offset + section.size);
+    if (padding == 0) {
+        return true;
+    }
+
+    static constexpr std::array<char, VGF_SECTION_ALIGNMENT_VALUE> ZEROS{};
+    assert(padding < ZEROS.size());
+    output.write(ZEROS.data(), static_cast<std::streamsize>(padding));
+    if (output.fail()) {
+        logging::error("Failed to write " + std::string(name) + " section padding");
+        return false;
+    }
+    return true;
 }
 
 } // namespace
@@ -480,14 +510,6 @@ class EncoderImpl : public Encoder {
             return false;
         }
 
-        SectionIndexTable table;
-        const auto &headerSection = table.AddSection(sizeof(Header), VGF_SECTION_ALIGNMENT_VALUE);
-        const auto &moduleSection = table.AddSection(moduleBuilder_.GetSize(), VGF_SECTION_ALIGNMENT_VALUE);
-        const auto &modelSequenceSection =
-            table.AddSection(modelSequenceBuilder_.GetSize(), VGF_SECTION_ALIGNMENT_VALUE);
-        const auto &modelResourceSection =
-            table.AddSection(modelResourceBuilder_.GetSize(), VGF_SECTION_ALIGNMENT_VALUE);
-
         auto numConsts = static_cast<uint64_t>(constsMetaData_.size());
         const auto constantMetadataSize = checkedMul(numConsts, sizeof(ConstantMetaDataV00));
         const auto constantHeaderAndMetadataSize =
@@ -500,27 +522,20 @@ class EncoderImpl : public Encoder {
             logging::error("Constant section size exceeds addressable on-disk metadata size");
             return false;
         }
-        const auto &constantSection = table.AddSection(*constantSectionSize, VGF_SECTION_ALIGNMENT_VALUE);
 
-        // calculate alignments and offsets
-        table.Update();
+        const SectionEntry headerSection{0, sizeof(Header)};
+        const SectionEntry moduleSection{nextSectionOffset(headerSection), moduleBuilder_.GetSize()};
+        const SectionEntry sequenceSection{nextSectionOffset(moduleSection), modelSequenceBuilder_.GetSize()};
+        const SectionEntry resourceSection{nextSectionOffset(sequenceSection), modelResourceBuilder_.GetSize()};
+        const SectionEntry constantSection{nextSectionOffset(resourceSection), *constantSectionSize};
+        const Header header(moduleSection, sequenceSection, resourceSection, constantSection, vkHeaderVersion_);
 
-        Header header(moduleSection, modelSequenceSection, modelResourceSection, constantSection, vkHeaderVersion_);
-
-        if (!headerSection.Write(output, &header)) {
-            logging::error("Failed to write header section");
-            return false;
-        }
-        if (!moduleSection.Write(output, moduleBuilder_.GetBufferPointer())) {
-            logging::error("Failed to write module section");
-            return false;
-        }
-        if (!modelSequenceSection.Write(output, modelSequenceBuilder_.GetBufferPointer())) {
-            logging::error("Failed to write model sequence section");
-            return false;
-        }
-        if (!modelResourceSection.Write(output, modelResourceBuilder_.GetBufferPointer())) {
-            logging::error("Failed to write model resource section");
+        if (!writeSection(output, "header", &header, headerSection, moduleSection) ||
+            !writeSection(output, "module", moduleBuilder_.GetBufferPointer(), moduleSection, sequenceSection) ||
+            !writeSection(output, "model sequence", modelSequenceBuilder_.GetBufferPointer(), sequenceSection,
+                          resourceSection) ||
+            !writeSection(output, "model resource", modelResourceBuilder_.GetBufferPointer(), resourceSection,
+                          constantSection)) {
             return false;
         }
 
@@ -530,7 +545,7 @@ class EncoderImpl : public Encoder {
                      static_cast<std::streamsize>(numConsts * sizeof(ConstantMetaDataV00)));
 
         if (output.fail()) {
-            logging::error("Failed to write constant section, rdstate: " + std::string(rdStateToStr(output.rdstate())));
+            logging::error("Failed to write constant section metadata");
             return false;
         }
 
@@ -540,8 +555,7 @@ class EncoderImpl : public Encoder {
             // Erasing each constant immediately after writing it to disk to release memory
             constsData.clear();
             if (output.fail()) {
-                logging::error("Failed to write constant section, rdstate: " +
-                               std::string(rdStateToStr(output.rdstate())));
+                logging::error("Failed to write constant section data");
                 return false;
             }
         }
