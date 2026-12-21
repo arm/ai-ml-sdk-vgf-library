@@ -508,10 +508,11 @@ MLSDKAPI void mlsdk_encoder_finish(mlsdk_encoder *encoder);
 
 /**
  * @brief Writes a finished VGF encoder to a file.
+ * The file may contain partial output on failure.
  *
  * @param encoder Encoder handle.
  * @param path Output file path.
- * @return true when writing succeeded, false otherwise.
+ * @return true when writing and closing succeeded, false otherwise.
  */
 MLSDKAPI bool mlsdk_encoder_write_to_file(mlsdk_encoder *encoder, const char *path);
 

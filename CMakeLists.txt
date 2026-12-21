@@ -81,8 +81,13 @@ option(ML_SDK_VGF_LIB_ENABLE_FUZZER  "Enable vgf_fuzzer, it requires clang/LLVM 
 
 if(MSVC)
     set(ML_SDK_VGF_LIB_NO_RTTI_COMPILE_OPTION /GR-)
+    # Clear any exception modes enabled by the Windows build flags.
+    set(ML_SDK_VGF_LIB_NO_EXCEPTIONS_COMPILE_OPTIONS /EHa- /EHs-c-)
+    set(ML_SDK_VGF_LIB_NO_EXCEPTIONS_COMPILE_DEFINITIONS _HAS_EXCEPTIONS=0)
 else()
     set(ML_SDK_VGF_LIB_NO_RTTI_COMPILE_OPTION -fno-rtti)
+    set(ML_SDK_VGF_LIB_NO_EXCEPTIONS_COMPILE_OPTIONS -fno-exceptions)
+    set(ML_SDK_VGF_LIB_NO_EXCEPTIONS_COMPILE_DEFINITIONS "")
 endif()
 
 if(ML_SDK_VGF_LIB_ENABLE_COVERAGE)

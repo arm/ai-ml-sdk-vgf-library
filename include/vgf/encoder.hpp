@@ -7,6 +7,7 @@
 
 #include <array>
 #include <cstddef>
+#include <iosfwd>
 #include <limits>
 #include <memory>
 #include <optional>
@@ -271,10 +272,11 @@ class Encoder {
     /// \brief Inidicate the finishing of VGF file encoding
     virtual void Finish() = 0;
 
-    /// \brief Write the output VGF file
-    ///
-    /// \param output Output destination of the .vgf file
-    /// \return Bool True if write successful
+    /// \brief Write the finished VGF model to a stream.
+    /// \param output Output destination. A stream configured to throw on I/O errors can propagate an
+    ///               exception. For exception-free use, set its exception mask to std::ios_base::goodbit
+    ///               and use stream buffers and tied streams that report I/O failures without throwing.
+    /// \return True if writing succeeded. On failure the stream may contain partial output.
     virtual bool WriteTo(std::ostream &output) = 0;
 
     /// \brief Declares a graph module whose binary is supplied separately.

@@ -169,6 +169,14 @@ functions support both allocated decoder objects and construction in
 caller-provided storage. See :doc:`encoder_api` and :doc:`decoder_api` for the
 construction sequence and API contracts.
 
+The owning C++ decoder factories allocate their decoder objects. The in-place
+C++ and C decoder APIs use storage supplied by the caller, and decoded views
+refer to the caller's input buffer. Diagnostic messages for decoder errors and
+warnings can allocate host memory. Treat host allocation exhaustion in the
+owning factories or while preparing diagnostics as fatal. The decoder APIs
+have no recoverable out-of-memory result. Null returns from decoder creation
+report validation failures.
+
 .. _vgf-cpp-rtti:
 
 The VGF core and utilities are built without C++ run-time type information

@@ -159,34 +159,34 @@ std::string_view ToStringView(const flatbuffers::String *string) {
 }
 
 template <class T> bool VerifyImpl(const void *data, const uint64_t size) {
-    const std::string typeName{verifyTypeName<T>()};
+    constexpr auto TYPE_NAME = verifyTypeName<T>();
 
     if (data == nullptr) {
-        logging::error(typeName + ": data is null");
+        logging::error(std::string{TYPE_NAME} + ": data is null");
         return false;
     }
 
     const uint64_t maxBytes = maxFlatbufferBytes();
     if (size > maxBytes) {
-        logging::error(typeName + ": size out of bounds (size=" + std::to_string(size) +
+        logging::error(std::string{TYPE_NAME} + ": size out of bounds (size=" + std::to_string(size) +
                        ", max=" + std::to_string(maxBytes) + ")");
         return false;
     }
 
     if (size < sizeof(flatbuffers::uoffset_t)) {
-        logging::error(typeName + ": size smaller than header (size=" + std::to_string(size) + ")");
+        logging::error(std::string{TYPE_NAME} + ": size smaller than header (size=" + std::to_string(size) + ")");
         return false;
     }
 
     if (reinterpret_cast<uintptr_t>(data) % alignof(flatbuffers::uoffset_t) != 0) {
-        logging::error(typeName +
+        logging::error(std::string{TYPE_NAME} +
                        ": data alignment invalid (alignment=" + std::to_string(alignof(flatbuffers::uoffset_t)) + ")");
         return false;
     }
 
     flatbuffers::Verifier verifier(static_cast<const uint8_t *>(data), static_cast<size_t>(size));
     if (!verifier.VerifyBuffer<T>()) {
-        logging::error(typeName + ": verification failed");
+        logging::error(std::string{TYPE_NAME} + ": verification failed");
         return false;
     }
     return true;
@@ -218,6 +218,7 @@ template <> bool VerifySemantic<VGF::ModelSequenceTable>(const VGF::ModelSequenc
 }
 
 template <> bool VerifySemantic<VGF::ModelResourceTable>(const VGF::ModelResourceTable *modelResourceTable) {
+    constexpr EncodedDescriptorType TENSOR_DESCRIPTOR_TYPE = 1000460000; // VK_DESCRIPTOR_TYPE_TENSOR_ARM
     const auto *entries = modelResourceTable->mrt_entry();
     if (entries == nullptr) {
         return true;
@@ -231,8 +232,7 @@ template <> bool VerifySemantic<VGF::ModelResourceTable>(const VGF::ModelResourc
             continue;
         }
         if (entry->category() != VGF::ResourceCategory_CONSTANT &&
-            entry->vk_descriptor_type() !=
-                static_cast<EncodedDescriptorType>(NameToDescriptorType("VK_DESCRIPTOR_TYPE_TENSOR_ARM"))) {
+            entry->vk_descriptor_type() != TENSOR_DESCRIPTOR_TYPE) {
             logging::error("VerifyModelResourceTable: scaled tensor config requires a tensor resource at index " +
                            std::to_string(i));
             return false;

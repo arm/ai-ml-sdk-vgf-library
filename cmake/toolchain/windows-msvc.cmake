@@ -10,4 +10,4 @@ set(CMAKE_MSVC_DEBUG_INFORMATION_FORMAT
     "$<$<OR:$<CONFIG:Debug>,$<CONFIG:RelWithDebInfo>>:Embedded>")
 
 # Compilation warnings
-set(ML_SDK_VGF_LIB_COMPILE_OPTIONS /EHa /WX /W4)
+set(ML_SDK_VGF_LIB_COMPILE_OPTIONS /WX /W4)
