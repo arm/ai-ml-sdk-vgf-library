@@ -23,7 +23,9 @@ function(vgf_configure_target target_name)
     target_compile_options(${target_name} PRIVATE
         ${ML_SDK_VGF_LIB_COMPILE_OPTIONS}
         ${ML_SDK_VGF_LIB_NO_RTTI_COMPILE_OPTION}
+        ${ML_SDK_VGF_LIB_NO_EXCEPTIONS_COMPILE_OPTIONS}
     )
+    target_compile_definitions(${target_name} PRIVATE ${ML_SDK_VGF_LIB_NO_EXCEPTIONS_COMPILE_DEFINITIONS})
     vgf_enable_coverage(${target_name})
 endfunction()
 

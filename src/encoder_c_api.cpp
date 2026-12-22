@@ -354,5 +354,7 @@ bool mlsdk_encoder_write_to_file(mlsdk_encoder *encoder, const char *path) {
     if (!output) {
         return false;
     }
-    return encoder->encoder->WriteTo(output);
+    const bool written = encoder->encoder->WriteTo(output);
+    output.close();
+    return written && !output.fail();
 }

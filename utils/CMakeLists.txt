@@ -12,6 +12,9 @@ target_sources(vgf-utils PRIVATE
     src/numpy.cpp
     src/temp_folder.cpp
     src/parse_vgf.cpp)
+set_source_files_properties(src/memory_map.cpp PROPERTIES
+    COMPILE_OPTIONS "${ML_SDK_VGF_LIB_NO_EXCEPTIONS_COMPILE_OPTIONS}"
+    COMPILE_DEFINITIONS "${ML_SDK_VGF_LIB_NO_EXCEPTIONS_COMPILE_DEFINITIONS}")
 target_include_directories(vgf-utils PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/../include>
     $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)

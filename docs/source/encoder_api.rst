@@ -80,6 +80,20 @@ You must indicate the end of the encoding sequence. Then, you can write the VGF 
   :start-after: BindingSlotEncodingSample5 begin
   :end-before: BindingSlotEncodingSample5 end
 
+Writing with exceptions disabled
+--------------------------------
+
+``Encoder::WriteTo()`` uses the caller's ``std::ostream`` settings. A stream
+configured to throw on I/O errors can propagate an exception from the write.
+For exception-free use, disable stream exceptions before calling ``WriteTo()``
+with ``output.exceptions(std::ios_base::goodbit)``. This is the default mask
+for a newly constructed stream. Ensure that any custom stream buffer or tied
+stream also reports I/O failures without throwing.
+
+With this setup, check the return value of ``WriteTo()`` for write failures.
+A failed write may leave partial output. If the application owns a buffered
+stream, also check for errors when flushing or closing it.
+
 Encoder API Reference
 ---------------------
 
